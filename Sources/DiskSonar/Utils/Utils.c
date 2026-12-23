@@ -75,6 +75,12 @@ static int cmp_proc_mem(const void *a, const void *b) {
 void dd_monitor_init(DDSystemMonitor *mon) {
     memset(mon, 0, sizeof(*mon));
     dd_monitor_sample(mon);
+#ifdef _WIN32
+    Sleep(40);
+#else
+    usleep(40000);
+#endif
+    dd_monitor_sample(mon);
 }
 
 void dd_get_primary_volume(const char *path, DDVolumeInfo *out_vol) {
@@ -320,6 +326,7 @@ void dd_monitor_sample(DDSystemMonitor *mon) {
                 if (strncmp(dev, "/dev/", 5) != 0 || strncmp(dev, "/dev/loop", 9) == 0 ||
                     strncmp(mnt, "/proc", 5) == 0 || strncmp(mnt, "/sys", 4) == 0 ||
                     strncmp(mnt, "/dev", 4) == 0 || strncmp(mnt, "/run", 4) == 0 ||
+                    strncmp(mnt, "/boot", 5) == 0 || strncmp(mnt, "/snap", 5) == 0 ||
                     strncmp(fstype, "fuse", 4) == 0 || strcmp(fstype, "autofs") == 0 ||
                     strcmp(fstype, "tmpfs") == 0 || strcmp(fstype, "cgroup2") == 0 ||
                     strcmp(fstype, "overlay") == 0 || strcmp(fstype, "squashfs") == 0) {

@@ -26,6 +26,8 @@ fn main() {
         "Sources/DiskSonar/Models/FileNode.c",
         "Sources/DiskSonar/Scanning/DiskScanner.c",
         "Sources/DiskSonar/Views/Views.c",
+        "Sources/DiskSonar/Views/TuiView.c",
+        "Sources/DiskSonar/WebBridge.c",
     ];
 
     let mut objects = Vec::new();

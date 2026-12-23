@@ -80,21 +80,15 @@ void dd_tree_free(DDFileTree *tree) {
 }
 
 #ifdef _WIN32
-static unsigned __stdcall free_tree_thread(void *arg) {
-    dd_tree_free((DDFileTree *)arg);
-    return 0;
-}
 static HANDLE g_async_free_handle = NULL;
 static CRITICAL_SECTION g_async_free_cs;
 static bool g_async_free_cs_inited = false;
+static unsigned __stdcall free_tree_thread(void *arg) { dd_tree_free((DDFileTree *)arg); return 0; }
 #else
-static void *free_tree_thread(void *arg) {
-    dd_tree_free((DDFileTree *)arg);
-    return NULL;
-}
 static pthread_t g_async_free_thread = 0;
 static bool g_async_free_active = false;
 static pthread_mutex_t g_async_free_mutex = PTHREAD_MUTEX_INITIALIZER;
+static void *free_tree_thread(void *arg) { dd_tree_free((DDFileTree *)arg); return NULL; }
 #endif
 
 void dd_tree_free_async(DDFileTree *tree) {
@@ -127,6 +121,26 @@ void dd_tree_free_async(DDFileTree *tree) {
         g_async_free_active = true;
     } else {
         dd_tree_free(tree);
+    }
+    pthread_mutex_unlock(&g_async_free_mutex);
+#endif
+}
+
+void dd_tree_free_async_wait(void) {
+#ifdef _WIN32
+    if (!g_async_free_cs_inited) return;
+    EnterCriticalSection(&g_async_free_cs);
+    if (g_async_free_handle) {
+        WaitForSingleObject(g_async_free_handle, INFINITE);
+        CloseHandle(g_async_free_handle);
+        g_async_free_handle = NULL;
+    }
+    LeaveCriticalSection(&g_async_free_cs);
+#else
+    pthread_mutex_lock(&g_async_free_mutex);
+    if (g_async_free_active) {
+        pthread_join(g_async_free_thread, NULL);
+        g_async_free_active = false;
     }
     pthread_mutex_unlock(&g_async_free_mutex);
 #endif
@@ -363,6 +377,93 @@ static bool str_eq_ci(const char *a, const char *b) {
     return *a == '\0' && *b == '\0';
 }
 
+static bool str_ends_with_ci(const char *s, const char *suffix) {
+    size_t sl = strlen(s);
+    size_t sufl = strlen(suffix);
+    if (sl < sufl) return false;
+    return str_eq_ci(s + sl - sufl, suffix);
+}
+
+static bool path_has_segment_ci(const char *path, const char *seg) {
+    if (!path || !seg || !*seg) return false;
+    size_t slen = strlen(seg);
+    const char *p = path;
+    while (*p) {
+        while (*p == '/' || *p == '\\') p++;
+        if (!*p) break;
+        const char *end = p;
+        while (*end && *end != '/' && *end != '\\') end++;
+        if ((size_t)(end - p) == slen) {
+            bool match = true;
+            for (size_t i = 0; i < slen; i++) {
+                if (tolower((unsigned char)p[i]) != tolower((unsigned char)seg[i])) {
+                    match = false;
+                    break;
+                }
+            }
+            if (match) return true;
+        }
+        p = end;
+    }
+    return false;
+}
+
+bool dd_is_protected_path(const char *path, const char *name, const char **out_reason) {
+    const char *base = (name && *name) ? name : "";
+    if (!*base && path && *path) {
+        const char *s = strrchr(path, '/');
+#ifdef _WIN32
+        const char *bs = strrchr(path, '\\');
+        if (bs && (!s || bs > s)) s = bs;
+#endif
+        base = (s && s[1]) ? (s + 1) : path;
+    }
+
+    if (str_eq_ci(base, ".env") || strncasecmp(base, ".env.", 5) == 0 ||
+        str_eq_ci(base, ".netrc") || str_eq_ci(base, ".npmrc") || str_eq_ci(base, ".pypirc") ||
+        str_eq_ci(base, "credentials") || str_eq_ci(base, "credentials.json") ||
+        str_eq_ci(base, "secrets") || str_eq_ci(base, "secrets.json") || str_eq_ci(base, "secrets.yaml") ||
+        str_eq_ci(base, "id_rsa") || str_eq_ci(base, "id_ed25519") || str_eq_ci(base, "id_ecdsa") ||
+        str_eq_ci(base, "authorized_keys") || str_eq_ci(base, "known_hosts") ||
+        str_ends_with_ci(base, ".pem") || str_ends_with_ci(base, ".key") ||
+        str_ends_with_ci(base, ".p12") || str_ends_with_ci(base, ".pfx")) {
+        if (out_reason) *out_reason = "Credentials, keys, or secrets file";
+        return true;
+    }
+
+    if (str_eq_ci(base, ".ssh") || str_eq_ci(base, ".gnupg") || str_eq_ci(base, ".aws") ||
+        str_eq_ci(base, ".kube") || str_eq_ci(base, ".azure") || str_eq_ci(base, ".password-store") ||
+        (path && (path_has_segment_ci(path, ".ssh") || path_has_segment_ci(path, ".gnupg") ||
+                  path_has_segment_ci(path, ".aws") || path_has_segment_ci(path, ".kube") ||
+                  path_has_segment_ci(path, ".password-store")))) {
+        if (out_reason) *out_reason = "Protected security / cloud credentials directory";
+        return true;
+    }
+
+    if (str_eq_ci(base, ".git") || (path && path_has_segment_ci(path, ".git"))) {
+        if (out_reason) *out_reason = "Git repository metadata (.git)";
+        return true;
+    }
+
+    if (str_ends_with_ci(base, ".sqlite") || str_ends_with_ci(base, ".sqlite3") || str_ends_with_ci(base, ".db")) {
+        if (out_reason) *out_reason = "Local database file";
+        return true;
+    }
+
+    if (path && (strcmp(path, "/") == 0 || strcmp(path, "/etc") == 0 || strncmp(path, "/etc/", 5) == 0 ||
+                 strcmp(path, "/usr") == 0 || strncmp(path, "/usr/", 5) == 0 ||
+                 strcmp(path, "/bin") == 0 || strncmp(path, "/bin/", 5) == 0 ||
+                 strcmp(path, "/sbin") == 0 || strncmp(path, "/sbin/", 6) == 0 ||
+                 strcmp(path, "/boot") == 0 || strncmp(path, "/boot/", 6) == 0 ||
+                 strcmp(path, "/var/log") == 0 || strncmp(path, "/var/log/", 9) == 0 ||
+                 strcmp(path, "/var/lib") == 0 || strncmp(path, "/var/lib/", 9) == 0)) {
+        if (out_reason) *out_reason = "Critical operating system directory";
+        return true;
+    }
+
+    return false;
+}
+
 static void add_qw_match(DDQuickWinGroup *g, const DDFileTree *tree, int32_t node_idx) {
     int64_t sz = tree->nodes[node_idx].size_on_disk;
     if (sz <= 0) return;
@@ -382,38 +483,71 @@ static void walk_quick_wins(const DDFileTree *tree, int32_t idx, uint32_t active
     const char *name = dd_node_name(tree, idx);
     const char *pname = (n->parent_idx >= 0) ? dd_node_name(tree, n->parent_idx) : "";
 
+    /* Never flag or descend into protected security/repo directories or Trash itself */
+    if (idx > 0 && (dd_is_protected_path(NULL, name, NULL) ||
+                    str_eq_ci(name, "Trash") || str_eq_ci(name, ".Trash") ||
+                    (str_eq_ci(name, "log") && str_eq_ci(pname, "var")))) {
+        return;
+    }
+
     uint32_t matched_here = 0;
     if (n->is_directory) {
-        if (!(active_mask & (1u << 0)) && str_eq_ci(name, "Downloads")) {
+        /* 0: Build artifacts */
+        if (!(active_mask & (1u << 0)) &&
+            (strcmp(name, "build") == 0 || strcmp(name, ".build") == 0 || strcmp(name, "dist") == 0 ||
+             strcmp(name, ".next") == 0 || strcmp(name, ".nuxt") == 0 || strcmp(name, "target") == 0 ||
+             strcmp(name, ".turbo") == 0 || strcmp(name, ".parcel-cache") == 0 || strcmp(name, "__pycache__") == 0 ||
+             strcmp(name, ".vite") == 0 || strcmp(name, "CMakeFiles") == 0 || strcmp(name, ".pytest_cache") == 0)) {
             add_qw_match(&qw->groups[0], tree, idx);
             matched_here |= (1u << 0);
         }
+        /* 1: Package caches & dependencies */
         if (!(active_mask & (1u << 1)) &&
-            (str_eq_ci(name, ".cache") || str_eq_ci(name, "Caches") || str_eq_ci(name, "Logs") ||
-             (str_eq_ci(name, "log") && str_eq_ci(pname, "var")) ||
-             (str_eq_ci(name, "Temp") && str_eq_ci(pname, "Local")))) {
+            (str_eq_ci(name, "node_modules") || str_eq_ci(name, ".npm") || str_eq_ci(name, ".pnpm-store") ||
+             str_eq_ci(name, ".yarn") || str_eq_ci(name, "bower_components") ||
+             str_eq_ci(name, ".gradle") || str_eq_ci(name, ".m2") || str_eq_ci(name, ".cargo") ||
+             (str_eq_ci(name, "pip") && str_eq_ci(pname, ".cache")) ||
+             strcmp(name, ".venv") == 0 || strcmp(name, "venv") == 0)) {
             add_qw_match(&qw->groups[1], tree, idx);
             matched_here |= (1u << 1);
         }
+        /* 2: Docker, Containers & VMs */
         if (!(active_mask & (1u << 2)) &&
             (str_eq_ci(name, "CoreSimulator") || str_eq_ci(name, "VirtualBox VMs") ||
-             str_eq_ci(name, "containers") || (str_eq_ci(name, "docker") && str_eq_ci(pname, "lib")))) {
+             str_eq_ci(name, "containers") || str_eq_ci(name, ".docker") ||
+             str_eq_ci(name, "overlay2") ||
+             (str_eq_ci(name, "docker") && str_eq_ci(pname, "lib")))) {
             add_qw_match(&qw->groups[2], tree, idx);
             matched_here |= (1u << 2);
         }
-        if (!(active_mask & (1u << 4)) && str_eq_ci(name, "node_modules")) {
+        /* 3: Local AI Models & Sessions */
+        if (!(active_mask & (1u << 3)) &&
+            (str_eq_ci(name, ".ollama") || str_eq_ci(name, "huggingface") ||
+             str_eq_ci(name, ".lmstudio") || str_eq_ci(name, ".claude") ||
+             str_eq_ci(name, ".codex") || str_eq_ci(name, "whisper"))) {
+            add_qw_match(&qw->groups[3], tree, idx);
+            matched_here |= (1u << 3);
+        }
+        /* 4: Old Toolchains & IDE Caches */
+        if (!(active_mask & (1u << 4)) &&
+            (str_eq_ci(name, "DerivedData") || str_eq_ci(name, ".rustup") ||
+             str_eq_ci(name, ".nvm") || str_eq_ci(name, ".pyenv") || str_eq_ci(name, ".rbenv") ||
+             (str_eq_ci(name, "JetBrains") && str_eq_ci(pname, ".cache")) ||
+             str_eq_ci(name, "CachedData") || str_eq_ci(name, "CachedExtensionVSIXs"))) {
             add_qw_match(&qw->groups[4], tree, idx);
             matched_here |= (1u << 4);
         }
+        /* 5: Caches & logs */
         if (!(active_mask & (1u << 5)) &&
-            (strcmp(name, "build") == 0 || strcmp(name, ".build") == 0 || strcmp(name, "dist") == 0 ||
-             strcmp(name, ".next") == 0 || strcmp(name, "target") == 0 || strcmp(name, ".turbo") == 0 ||
-             strcmp(name, ".parcel-cache") == 0 || strcmp(name, "__pycache__") == 0)) {
+            (str_eq_ci(name, ".cache") || str_eq_ci(name, "Caches") || str_eq_ci(name, "Logs") ||
+             str_eq_ci(name, "CrashReports") ||
+             (str_eq_ci(name, "log") && str_eq_ci(pname, "var")) ||
+             (str_eq_ci(name, "Temp") && str_eq_ci(pname, "Local")))) {
             add_qw_match(&qw->groups[5], tree, idx);
             matched_here |= (1u << 5);
         }
-        if (!(active_mask & (1u << 6)) &&
-            (str_eq_ci(name, "DerivedData") || str_eq_ci(name, ".gradle") || str_eq_ci(name, ".cargo"))) {
+        /* 6: Downloads */
+        if (!(active_mask & (1u << 6)) && str_eq_ci(name, "Downloads")) {
             add_qw_match(&qw->groups[6], tree, idx);
             matched_here |= (1u << 6);
         }
@@ -427,9 +561,13 @@ static void walk_quick_wins(const DDFileTree *tree, int32_t idx, uint32_t active
         }
     } else {
         if (!(active_mask & (1u << 3)) &&
-            (n->category == CAT_VIDEO || n->category == CAT_AUDIO || n->category == CAT_IMAGE) &&
-            n->size_on_disk >= 10 * 1000 * 1000) {
+            (str_ends_with_ci(name, ".gguf") || str_ends_with_ci(name, ".safetensors") || str_ends_with_ci(name, ".onnx")) &&
+            n->size_on_disk >= 20 * 1000 * 1000) {
             add_qw_match(&qw->groups[3], tree, idx);
+        } else if (!(active_mask & (1u << 7)) &&
+                   (n->category == CAT_VIDEO || n->category == CAT_AUDIO || n->category == CAT_IMAGE) &&
+                   n->size_on_disk >= 10 * 1000 * 1000) {
+            add_qw_match(&qw->groups[7], tree, idx);
         }
     }
 }
@@ -438,22 +576,50 @@ void dd_quick_wins_compute_for(const DDFileTree *tree, int32_t root_idx, DDQuick
     memset(out_qw, 0, sizeof(*out_qw));
     if (!tree || tree->node_count == 0 || root_idx < 0 || root_idx >= tree->node_count) return;
 
-    const char *titles[7] = {
-        "Downloads", "Caches & logs", "Containers & VMs", "Large media",
-        "node_modules", "Build artifacts", "SDK & DerivedData"
+    static const struct {
+        const char *title;
+        const char *explanation;
+        const char *safety_label;
+        bool is_safe_auto;
+        int icon_kind;
+    } defs[8] = {
+        {"Build artifacts", "Compiled binaries and bundler outputs (target, dist, build, .next). Safely regenerated on your next build.", "Safe to rebuild", true, 5},
+        {"Package caches", "Downloaded dependencies and package caches (node_modules, .cargo, .gradle, .npm). Re-installed automatically.", "Safe to rebuild", true, 4},
+        {"Docker & VMs", "Container image layers, VM disks, and simulator runtimes that accumulate over time.", "Review first", false, 2},
+        {"AI Models & Sessions", "Local LLM weights (.gguf, .ollama, HuggingFace) and AI coding assistant session caches.", "Re-downloadable", false, 6},
+        {"Toolchains & IDEs", "Compiler toolchains, DerivedData, and IDE index/extension caches.", "Safe to rebuild", true, 6},
+        {"Caches & logs", "Temporary app caches, crash reports, and diagnostic logs. Apps recreate these automatically.", "Safe to delete", true, 1},
+        {"Downloads", "Downloaded installers, archives, and files that may no longer be needed.", "Review first", false, 0},
+        {"Large media", "Large video, audio, or image files (>= 10 MB). Verify backups before moving to Trash.", "Review first", false, 3}
     };
-    for (int i = 0; i < 7; i++) {
-        snprintf(out_qw->groups[i].title, sizeof(out_qw->groups[i].title), "%s", titles[i]);
-        out_qw->groups[i].icon_kind = i;
+
+    for (int i = 0; i < 8; i++) {
+        snprintf(out_qw->groups[i].title, sizeof(out_qw->groups[i].title), "%s", defs[i].title);
+        snprintf(out_qw->groups[i].explanation, sizeof(out_qw->groups[i].explanation), "%s", defs[i].explanation);
+        snprintf(out_qw->groups[i].safety_label, sizeof(out_qw->groups[i].safety_label), "%s", defs[i].safety_label);
+        out_qw->groups[i].is_safe_auto = defs[i].is_safe_auto;
+        out_qw->groups[i].icon_kind = defs[i].icon_kind;
         out_qw->groups[i].biggest_node_idx = -1;
     }
 
     walk_quick_wins(tree, root_idx, 0, out_qw);
 
     int write_idx = 0;
-    for (int i = 0; i < 7; i++) {
+    for (int i = 0; i < 8; i++) {
         if (out_qw->groups[i].item_count > 0 && out_qw->groups[i].total_size > 0) {
-            out_qw->grand_total += out_qw->groups[i].total_size;
+            /* Sort items within group descending by size_on_disk */
+            DDQuickWinGroup *g = &out_qw->groups[i];
+            for (int a = 0; a < g->item_count - 1; a++) {
+                for (int b = a + 1; b < g->item_count; b++) {
+                    if (tree->nodes[g->items[b]].size_on_disk > tree->nodes[g->items[a]].size_on_disk) {
+                        int32_t t = g->items[a];
+                        g->items[a] = g->items[b];
+                        g->items[b] = t;
+                    }
+                }
+            }
+            out_qw->grand_total += g->total_size;
+            if (g->is_safe_auto) out_qw->safe_total += g->total_size;
             if (write_idx != i) {
                 out_qw->groups[write_idx] = out_qw->groups[i];
             }
@@ -462,9 +628,16 @@ void dd_quick_wins_compute_for(const DDFileTree *tree, int32_t root_idx, DDQuick
     }
     out_qw->group_count = write_idx;
 
+    /* Sort safe-to-clean groups first, then descending by total_size */
     for (int i = 0; i < out_qw->group_count - 1; i++) {
         for (int j = i + 1; j < out_qw->group_count; j++) {
-            if (out_qw->groups[j].total_size > out_qw->groups[i].total_size) {
+            bool swap = false;
+            if (out_qw->groups[j].is_safe_auto != out_qw->groups[i].is_safe_auto) {
+                swap = out_qw->groups[j].is_safe_auto;
+            } else if (out_qw->groups[j].total_size > out_qw->groups[i].total_size) {
+                swap = true;
+            }
+            if (swap) {
                 DDQuickWinGroup tmp = out_qw->groups[i];
                 out_qw->groups[i] = out_qw->groups[j];
                 out_qw->groups[j] = tmp;
@@ -617,6 +790,7 @@ bool dd_queue_contains_path(const DDCleanupQueue *q, const char *path) {
 
 void dd_queue_stage(DDCleanupQueue *q, const char *path, const char *name, int64_t size, const char *reason, int32_t node_idx) {
     if (!q || !path || !*path || q->count >= 2048) return;
+    if (dd_is_protected_path(path, name, NULL)) return;
     if (dd_queue_contains_path(q, path)) return;
     DDCleanupItem *it = &q->items[q->count++];
     it->id = q->next_id++;
@@ -739,18 +913,18 @@ static bool move_single_to_trash(const char *path) {
     if (lstat(path, &st) != 0) {
         return errno == ENOENT;
     }
-    char files_dir[512], info_dir[512];
+    char files_dir[4096], info_dir[4096];
     dd_get_data_dir("Trash/files", files_dir, sizeof(files_dir));
     dd_get_data_dir("Trash/info", info_dir, sizeof(info_dir));
 
     const char *base = strrchr(path, '/');
     base = (base && base[1]) ? (base + 1) : "trashed_item";
 
-    char dest_file[640], dest_info[640];
+    char dest_file[8192], dest_info[8192];
     int attempt = 0;
     int info_fd = -1;
 
-    /* Find an unused slot atomically by creating the .trashinfo file with O_CREAT | O_EXCL */
+    /* Reserve a unique .trashinfo slot atomically via O_CREAT | O_EXCL */
     while (attempt < 1000) {
         if (attempt == 0) {
             snprintf(dest_file, sizeof(dest_file), "%s/%s", files_dir, base);
@@ -760,7 +934,6 @@ static bool move_single_to_trash(const char *path) {
             snprintf(dest_info, sizeof(dest_info), "%s/%s.%d.trashinfo", info_dir, base, attempt);
         }
 
-        /* Check destination file does not exist before attempting info reservation */
         struct stat dst;
         if (lstat(dest_file, &dst) == 0) {
             attempt++;
@@ -768,33 +941,26 @@ static bool move_single_to_trash(const char *path) {
         }
 
         info_fd = open(dest_info, O_WRONLY | O_CREAT | O_EXCL, 0600);
-        if (info_fd >= 0) {
-            break;
-        }
+        if (info_fd >= 0) break;
         if (errno == EEXIST) {
             attempt++;
             continue;
         }
-        /* Unrecoverable directory or permission failure */
         return false;
     }
 
-    if (info_fd < 0) {
-        /* Exhausted retries without overwrite - preserve original file safely */
-        return false;
-    }
+    if (info_fd < 0) return false;
 
-    /* Write compliant FreeDesktop Trash Info metadata */
     time_t now = time(NULL);
     struct tm tmv;
     localtime_r(&now, &tmv);
     char tstr[64];
     strftime(tstr, sizeof(tstr), "%Y-%m-%dT%H:%M:%S", &tmv);
 
-    char enc_path[1024];
+    char enc_path[12288];
     trash_percent_encode(path, enc_path, sizeof(enc_path));
 
-    char info_buf[1536];
+    char info_buf[12352];
     int info_len = snprintf(info_buf, sizeof(info_buf), "[Trash Info]\nPath=%s\nDeletionDate=%s\n", enc_path, tstr);
     if (info_len <= 0 || write(info_fd, info_buf, (size_t)info_len) != (ssize_t)info_len) {
         close(info_fd);
@@ -803,60 +969,57 @@ static bool move_single_to_trash(const char *path) {
     }
     close(info_fd);
 
-    /* Atomic move without replace where supported */
     bool moved = false;
-#if defined(__linux__) && defined(SYS_renameat2) && defined(RENAME_NOREPLACE)
-    if (syscall(SYS_renameat2, AT_FDCWD, path, AT_FDCWD, dest_file, RENAME_NOREPLACE) == 0) {
+#if defined(__linux__) && defined(SYS_renameat2)
+    /* RENAME_NOREPLACE == 1 on Linux */
+    if (syscall(SYS_renameat2, AT_FDCWD, path, AT_FDCWD, dest_file, 1u) == 0) {
         moved = true;
     }
 #endif
     if (!moved) {
         struct stat check_dst;
-        if (lstat(dest_file, &check_dst) != 0) {
-            if (rename(path, dest_file) == 0) {
-                moved = true;
-            }
+        if (lstat(dest_file, &check_dst) != 0 && rename(path, dest_file) == 0) {
+            moved = true;
         }
     }
-
-    if (!moved) {
-        int ren_err = errno;
-        if (ren_err == EXDEV) {
-            /* Cross-filesystem move: attempt native gio trash first */
-            if (dd_exec_sync("gio", "trash", path, NULL)) {
-                unlink(dest_info);
-                return true;
-            }
-            /* Safe copy without overwrite fallback */
-            if (dd_exec_sync("cp", "-an", path, dest_file)) {
-                struct stat verify_dst;
-                if (lstat(dest_file, &verify_dst) == 0) {
-                    if (S_ISDIR(st.st_mode)) {
-                        dd_exec_sync("rm", "-rf", path, NULL);
-                    } else {
-                        unlink(path);
-                    }
-                    /* Verify source was removed */
-                    struct stat check_src;
-                    if (lstat(path, &check_src) != 0) {
-                        moved = true;
-                    } else {
-                        /* Source could not be removed; revert destination to prevent duplication */
-                        safe_cleanup_trash_dest(dest_file, files_dir, path);
-                    }
-                } else {
-                    safe_cleanup_trash_dest(dest_file, files_dir, path);
-                }
+    if (!moved && !S_ISDIR(st.st_mode)) {
+        if (link(path, dest_file) == 0) {
+            if (unlink(path) == 0) {
+                moved = true;
             } else {
-                /* Copy failed mid-way; cleanly remove partial destination */
                 safe_cleanup_trash_dest(dest_file, files_dir, path);
             }
         }
     }
 
+    if (!moved && errno == EXDEV) {
+        if (dd_exec_sync("gio", "trash", path, NULL)) {
+            unlink(dest_info);
+            return true;
+        }
+        if (dd_exec_sync("cp", "-an", path, dest_file)) {
+            struct stat verify_dst, check_src;
+            if (lstat(dest_file, &verify_dst) == 0) {
+                if (S_ISDIR(st.st_mode)) dd_exec_sync("rm", "-rf", path, NULL);
+                else unlink(path);
+                if (lstat(path, &check_src) != 0) {
+                    moved = true;
+                } else {
+                    safe_cleanup_trash_dest(dest_file, files_dir, path);
+                }
+            } else {
+                safe_cleanup_trash_dest(dest_file, files_dir, path);
+            }
+        } else {
+            safe_cleanup_trash_dest(dest_file, files_dir, path);
+        }
+    }
+
     if (!moved) {
-        /* Clean up reservation on failure, preserving original file completely */
         unlink(dest_info);
+        if (dd_exec_sync("gio", "trash", path, NULL)) {
+            return true;
+        }
         return false;
     }
     return true;
@@ -902,6 +1065,8 @@ void dd_trash_move_paths(char paths[][512], int count, DDTrashResult *out_res) {
             out_res->failed_count++;
         }
     }
+    out_res->trashed_path_count = trashed_n;
+    if (trashed_n > 0) memcpy(paths, trashed, (size_t)trashed_n * sizeof(PathEntry));
     free(trashed);
 }
 
@@ -1287,13 +1452,14 @@ static void run_duplicates_worker(DDDuplicateStore *store) {
             DDDuplicateGroup *g = &store->groups[store->group_count++];
             memset(g, 0, sizeof(*g));
             g->file_size = cands[idx].size;
+            g->total_count = (int)(end - idx);
             dd_sha256_hex(cands[idx].hash_full, g->hash_hex);
             for (size_t k = idx; k < end && g->count < 32; k++) {
                 g->node_indices[g->count] = cands[k].node_idx;
                 dd_node_build_path(tree, cands[k].node_idx, g->paths[g->count], sizeof(g->paths[0]));
                 g->count++;
             }
-            g->wasted_bytes = g->file_size * (int64_t)(g->count - 1);
+            g->wasted_bytes = g->file_size * (int64_t)(g->total_count - 1);
             store->total_reclaimable += g->wasted_bytes;
         }
         idx = end;
@@ -1386,9 +1552,10 @@ void dd_duplicates_prune(DDDuplicateStore *store, char trashed_paths[][512], int
                 fw++;
             }
         }
+        g->total_count -= g->count - fw;
         g->count = fw;
-        if (g->count >= 2) {
-            g->wasted_bytes = g->file_size * (int64_t)(g->count - 1);
+        if (g->total_count >= 2) {
+            g->wasted_bytes = g->file_size * (int64_t)(g->total_count - 1);
             store->total_reclaimable += g->wasted_bytes;
             if (gw != i) store->groups[gw] = *g;
             gw++;
@@ -1421,6 +1588,133 @@ static int cmp_app_total(const void *a, const void *b) {
     const DDInstalledApp *aa = (const DDInstalledApp *)a;
     const DDInstalledApp *ab = (const DDInstalledApp *)b;
     return (ab->total_size > aa->total_size) - (ab->total_size < aa->total_size);
+}
+
+bool dd_resolve_app_icon(const char *icon_name, const char *bundle_id, const char *wm_class, char *out_path, size_t cap) {
+    if (!out_path || cap == 0) return false;
+    out_path[0] = '\0';
+#ifdef _WIN32
+    (void)bundle_id;
+    (void)wm_class;
+    if (icon_name && *icon_name) {
+        DWORD attr = GetFileAttributesA(icon_name);
+        if (attr != INVALID_FILE_ATTRIBUTES) {
+            snprintf(out_path, cap, "%s", icon_name);
+            return true;
+        }
+    }
+    return false;
+#else
+    char home[512];
+    dd_get_home_dir(home, sizeof(home));
+
+    static const char * const dirs[] = {
+        ".local/share/icons/hicolor/512x512/apps",
+        ".local/share/icons/hicolor/256x256/apps",
+        ".local/share/icons/hicolor/128x128/apps",
+        ".local/share/icons/hicolor/64x64/apps",
+        ".local/share/icons/hicolor/48x48/apps",
+        ".local/share/icons/hicolor/scalable/apps",
+        ".local/share/pixmaps",
+        ".local/share/flatpak/exports/share/icons/hicolor/512x512/apps",
+        ".local/share/flatpak/exports/share/icons/hicolor/256x256/apps",
+        ".local/share/flatpak/exports/share/icons/hicolor/128x128/apps",
+        ".local/share/flatpak/exports/share/icons/hicolor/scalable/apps",
+        "/var/lib/flatpak/exports/share/icons/hicolor/256x256/apps",
+        "/var/lib/flatpak/exports/share/icons/hicolor/scalable/apps",
+        "/usr/share/icons/Flat-Remix-Blue-Dark/apps/scalable",
+        "/usr/share/icons/Flat-Remix-Blue-Dark/categories/scalable",
+        "/usr/share/icons/Flat-Remix-Blue-Dark/devices/scalable",
+        "/usr/share/icons/Flat-Remix-Blue-Dark/places/scalable",
+        "/usr/share/icons/Flat-Remix-Blue-Dark/mimetypes/scalable",
+        "/usr/share/icons/hicolor/256x256/apps",
+        "/usr/share/icons/hicolor/128x128/apps",
+        "/usr/share/icons/hicolor/64x64/apps",
+        "/usr/share/icons/hicolor/48x48/apps",
+        "/usr/share/icons/hicolor/32x32/apps",
+        "/usr/share/icons/hicolor/scalable/apps",
+        "/usr/share/icons/Adwaita/scalable/apps",
+        "/usr/share/icons/Adwaita/scalable/categories",
+        "/usr/share/icons/Adwaita/scalable/devices",
+        "/usr/share/icons/Adwaita/scalable/places",
+        "/usr/share/icons/Adwaita/scalable/mimetypes",
+        "/usr/share/icons/Adwaita/scalable/status",
+        "/usr/share/icons/gnome/48x48/apps",
+        "/usr/share/icons/gnome/48x48/devices",
+        "/usr/share/icons/gnome/48x48/categories",
+        "/usr/share/icons/gnome/48x48/status",
+        "/usr/share/pixmaps"
+    };
+
+    char low_name[128] = "", prefix_name[128] = "", strip_d[128] = "";
+    if (icon_name && *icon_name) {
+        size_t ilen = strlen(icon_name);
+        for (size_t i = 0; i < ilen && i + 1 < sizeof(low_name); i++) {
+            low_name[i] = (char)tolower((unsigned char)icon_name[i]);
+            low_name[i + 1] = '\0';
+        }
+        const char *dash = strchr(low_name, '-');
+        if (dash && dash > low_name + 2) {
+            snprintf(prefix_name, sizeof(prefix_name), "%.*s", (int)(dash - low_name), low_name);
+        }
+        if (ilen > 4 && low_name[ilen - 1] == 'd') {
+            snprintf(strip_d, sizeof(strip_d), "%.*s", (int)(ilen - 1), low_name);
+        }
+    }
+
+    const char *cands[12];
+    int n_cands = 0;
+    bool generic_icon = (!icon_name || !*icon_name ||
+                         strcmp(icon_name, "utilities-terminal") == 0 ||
+                         strcmp(icon_name, "application-x-executable") == 0);
+    if (generic_icon) {
+        if (wm_class && *wm_class) cands[n_cands++] = wm_class;
+        if (bundle_id && *bundle_id) cands[n_cands++] = bundle_id;
+    }
+    if (icon_name && *icon_name) cands[n_cands++] = icon_name;
+    if (low_name[0] && (!icon_name || strcmp(low_name, icon_name) != 0)) cands[n_cands++] = low_name;
+    if (!generic_icon) {
+        if (wm_class && *wm_class) cands[n_cands++] = wm_class;
+        if (bundle_id && *bundle_id) cands[n_cands++] = bundle_id;
+    }
+    if (strip_d[0]) cands[n_cands++] = strip_d;
+    if (prefix_name[0]) cands[n_cands++] = prefix_name;
+    if (low_name[0]) {
+        if (strcmp(low_name, "disksonar") == 0) cands[n_cands++] = "/home/spydersyrup/DiskSonar/Packaging/Icon/disksonar.png";
+        else if (strcmp(low_name, "xwayland") == 0 || strcmp(low_name, "xorg") == 0) cands[n_cands++] = "xorg";
+        else if (strncmp(low_name, "gnome-", 6) == 0 || strcmp(low_name, "mutter-x11-fram") == 0 || strcmp(low_name, "gjs") == 0) cands[n_cands++] = "gnome";
+        else if (strstr(low_name, "language_server") != NULL) cands[n_cands++] = "text-x-script";
+    }
+
+    static const char * const exts[] = { "", ".png", ".svg", ".xpm" };
+    struct stat st;
+    for (int c = 0; c < n_cands; c++) {
+        const char *cand = cands[c];
+        if (!cand || !*cand) continue;
+        if (cand[0] == '/') {
+            if (stat(cand, &st) == 0 && S_ISREG(st.st_mode)) {
+                snprintf(out_path, cap, "%s", cand);
+                return true;
+            }
+            continue;
+        }
+        for (size_t d = 0; d < sizeof(dirs) / sizeof(dirs[0]); d++) {
+            for (int e = 0; e < 4; e++) {
+                char probe[1024];
+                if (dirs[d][0] == '/') {
+                    snprintf(probe, sizeof(probe), "%s/%s%s", dirs[d], cand, exts[e]);
+                } else {
+                    snprintf(probe, sizeof(probe), "%s/%s/%s%s", home, dirs[d], cand, exts[e]);
+                }
+                if (stat(probe, &st) == 0 && S_ISREG(st.st_mode)) {
+                    snprintf(out_path, cap, "%s", probe);
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+#endif
 }
 
 void dd_apps_load(DDAppStore *store) {
@@ -1480,6 +1774,15 @@ void dd_apps_load(DDAppStore *store) {
                 snprintf(app->bundle_id, sizeof(app->bundle_id), "win.%s", fd.cFileName);
                 snprintf(app->version, sizeof(app->version), "1.0");
                 snprintf(app->bundle_path, sizeof(app->bundle_path), "%s\\%s", prog_dirs[pd], fd.cFileName);
+                snprintf(app->icon_path, sizeof(app->icon_path), "%s", app->bundle_path);
+                char exe_pat[512];
+                snprintf(exe_pat, sizeof(exe_pat), "%s\\*.exe", app->bundle_path);
+                WIN32_FIND_DATAA efd;
+                HANDLE eh = FindFirstFileA(exe_pat, &efd);
+                if (eh != INVALID_HANDLE_VALUE) {
+                    snprintf(app->icon_path, sizeof(app->icon_path), "%s\\%s", app->bundle_path, efd.cFileName);
+                    FindClose(eh);
+                }
                 app->bundle_size = dd_scanner_allocated_size(app->bundle_path);
                 app->total_size = app->bundle_size;
             } while (FindNextFileA(h, &fd));
@@ -1523,11 +1826,12 @@ void dd_apps_load(DDAppStore *store) {
         closedir(dir);
     }
 
-    char user_apps[600];
+    char user_apps[600], fp_apps[600];
     snprintf(user_apps, sizeof(user_apps), "%s/.local/share/applications", home);
-    const char *desk_dirs[] = { "/Applications", user_apps, "/usr/share/applications" };
+    snprintf(fp_apps, sizeof(fp_apps), "%s/.local/share/flatpak/exports/share/applications", home);
+    const char *desk_dirs[] = { "/Applications", user_apps, fp_apps, "/var/lib/flatpak/exports/share/applications", "/usr/share/applications" };
 
-    for (int dd = 0; dd < 3 && store->count < 120; dd++) {
+    for (int dd = 0; dd < 5 && store->count < 120; dd++) {
         DIR *dir = opendir(desk_dirs[dd]);
         if (!dir) continue;
         struct dirent *de;
@@ -1552,12 +1856,15 @@ void dd_apps_load(DDAppStore *store) {
                 snprintf(app.bundle_id, sizeof(app.bundle_id), "app.%s", app.name);
                 snprintf(app.version, sizeof(app.version), "1.0");
                 snprintf(app.bundle_path, sizeof(app.bundle_path), "%s", full);
+                dd_resolve_app_icon(app.name, app.bundle_id, NULL, app.icon_path, sizeof(app.icon_path));
                 app.bundle_size = dd_scanner_allocated_size(full);
             } else {
                 FILE *f = fopen(full, "r");
                 if (!f) continue;
                 char line[512];
                 char exec_cmd[256] = "";
+                char icon_name[256] = "";
+                char wm_class[128] = "";
                 bool no_display = false;
                 while (fgets(line, sizeof(line), f)) {
                     size_t l = strlen(line);
@@ -1566,6 +1873,10 @@ void dd_apps_load(DDAppStore *store) {
                         snprintf(app.name, sizeof(app.name), "%s", line + 5);
                     } else if (strncmp(line, "Exec=", 5) == 0 && !exec_cmd[0]) {
                         snprintf(exec_cmd, sizeof(exec_cmd), "%s", line + 5);
+                    } else if (strncmp(line, "Icon=", 5) == 0 && !icon_name[0]) {
+                        snprintf(icon_name, sizeof(icon_name), "%s", line + 5);
+                    } else if (strncmp(line, "StartupWMClass=", 15) == 0 && !wm_class[0]) {
+                        snprintf(wm_class, sizeof(wm_class), "%s", line + 15);
                     } else if (strncmp(line, "Version=", 8) == 0) {
                         snprintf(app.version, sizeof(app.version), "%s", line + 8);
                     } else if (strcmp(line, "NoDisplay=true") == 0) {
@@ -1577,6 +1888,7 @@ void dd_apps_load(DDAppStore *store) {
 
                 snprintf(app.bundle_id, sizeof(app.bundle_id), "%.*s", (int)(nlen - 8), de->d_name);
                 if (!app.version[0]) snprintf(app.version, sizeof(app.version), "1.0");
+                dd_resolve_app_icon(icon_name, app.bundle_id, wm_class, app.icon_path, sizeof(app.icon_path));
 
                 char bin_tok[256] = "";
                 const char *p = exec_cmd;
@@ -1682,7 +1994,11 @@ void dd_apps_load(DDAppStore *store) {
 }
 
 #ifdef _WIN32
-static unsigned __stdcall apps_worker_thread_fn(void *arg) {
+static unsigned __stdcall apps_worker_thread_fn(void *arg)
+#else
+static void *apps_worker_thread_fn(void *arg)
+#endif
+{
     DDAppStore *store = (DDAppStore *)arg;
     DDAppStore *tmp = (DDAppStore *)calloc(1, sizeof(DDAppStore));
     if (tmp && !store->cancel_requested) {
@@ -1698,24 +2014,6 @@ static unsigned __stdcall apps_worker_thread_fn(void *arg) {
     store->loading = 0;
     return 0;
 }
-#else
-static void *apps_worker_thread_fn(void *arg) {
-    DDAppStore *store = (DDAppStore *)arg;
-    DDAppStore *tmp = (DDAppStore *)calloc(1, sizeof(DDAppStore));
-    if (tmp && !store->cancel_requested) {
-        dd_apps_load(tmp);
-        if (!store->cancel_requested) {
-            store->pending_result = tmp;
-            store->loaded = 1;
-            store->loading = 0;
-            return NULL;
-        }
-    }
-    free(tmp);
-    store->loading = 0;
-    return NULL;
-}
-#endif
 
 void dd_apps_cancel(DDAppStore *store) {
     if (!store) return;
@@ -1749,6 +2047,7 @@ void dd_apps_cancel(DDAppStore *store) {
 
 void dd_apps_start_load(DDAppStore *store) {
     if (!store || store->loading) return;
+    dd_apps_cancel(store);
     store->cancel_requested = 0;
     store->loading = 1;
 #ifdef _WIN32
@@ -1889,6 +2188,14 @@ void dd_snapshots_load_index(DDSnapshotStore *store) {
         }
     }
     fclose(f);
+    if (store->count >= 2) {
+        store->before_idx = 1;
+        store->after_idx = 0;
+        dd_snapshots_compute_diff(store);
+    } else if (store->count == 1) {
+        store->after_idx = 0;
+        store->before_idx = -1;
+    }
 }
 
 static void write_snapshot_folders(FILE *f, const DDFileTree *tree, int32_t idx, int32_t *io_count, bool *io_first) {

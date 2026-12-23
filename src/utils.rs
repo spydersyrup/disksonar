@@ -280,11 +280,9 @@ pub fn sha256_file_bounded(path: &Path, max_bytes: i64, nocache: bool) -> Option
         let chunk = (max_bytes as usize / 2).clamp(4096, 32768);
         let mut buf = vec![0u8; chunk];
         for &off in &[0u64, (file_len as u64) / 2, (file_len as u64).saturating_sub(chunk as u64)] {
-            if f.seek(SeekFrom::Start(off)).is_ok() {
-                if let Ok(n) = f.read(&mut buf) {
-                    hasher.update(&buf[..n]);
-                }
-            }
+            f.seek(SeekFrom::Start(off)).ok()?;
+            f.read_exact(&mut buf).ok()?;
+            hasher.update(&buf);
         }
         return Some(hasher.finalize());
     }

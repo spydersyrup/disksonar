@@ -66,6 +66,7 @@ typedef struct {
 DDFileTree *dd_tree_create(const char *root_path);
 void dd_tree_free(DDFileTree *tree);
 void dd_tree_free_async(DDFileTree *tree);
+void dd_tree_free_async_wait(void);
 
 uint32_t dd_tree_intern_string(DDFileTree *tree, const char *str, size_t len);
 int32_t dd_tree_add_node(DDFileTree *tree, int32_t parent_idx, const char *name, size_t name_len, bool is_dir, DDFileCategory cat, bool inside_app);
@@ -82,6 +83,9 @@ bool dd_node_is_descendant_of(const DDFileTree *tree, int32_t node_idx, int32_t 
 
 typedef struct {
     char title[64];
+    char explanation[192];
+    char safety_label[32];
+    bool is_safe_auto;
     int icon_kind;
     int32_t items[400];
     int32_t item_count;
@@ -90,11 +94,13 @@ typedef struct {
 } DDQuickWinGroup;
 
 typedef struct {
-    DDQuickWinGroup groups[7];
+    DDQuickWinGroup groups[8];
     int group_count;
     int64_t grand_total;
+    int64_t safe_total;
 } DDQuickWins;
 
+bool dd_is_protected_path(const char *path, const char *name, const char **out_reason);
 void dd_quick_wins_compute(const DDFileTree *tree, DDQuickWins *out_qw);
 void dd_quick_wins_compute_for(const DDFileTree *tree, int32_t root_idx, DDQuickWins *out_qw);
 
@@ -159,6 +165,7 @@ void dd_queue_clear(DDCleanupQueue *q);
 
 typedef struct {
     int trashed_count;
+    int trashed_path_count;
     int failed_count;
     char failed_paths[8][512];
     int64_t freed_bytes;
@@ -174,6 +181,7 @@ typedef struct {
     int32_t node_indices[32];
     char paths[32][512];
     int count;
+    int total_count;
 } DDDuplicateGroup;
 
 typedef struct {
@@ -211,6 +219,7 @@ typedef struct {
     char bundle_id[128];
     char version[48];
     char bundle_path[512];
+    char icon_path[512];
     double last_used_stamp;
     int64_t bundle_size;
     int64_t leftovers_size;
@@ -237,6 +246,7 @@ void dd_apps_start_load(DDAppStore *store);
 void dd_apps_cancel(DDAppStore *store);
 void dd_apps_prune(DDAppStore *store, char trashed_paths[][512], int trashed_count);
 bool dd_app_terminate_and_trash(const DDInstalledApp *app, DDTrashResult *out_res);
+bool dd_resolve_app_icon(const char *icon_name, const char *bundle_id, const char *wm_class, char *out_path, size_t cap);
 
 typedef struct {
     char id[64];

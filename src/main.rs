@@ -1,5 +1,6 @@
 pub mod models;
 pub mod utils;
+pub mod webui;
 
 use std::env;
 use std::ffi::{c_char, c_int, CString};
@@ -8,8 +9,48 @@ extern "C" {
     fn dd_native_app_main(argc: c_int, argv: *mut *mut c_char) -> c_int;
 }
 
+fn should_use_webview(args: &[String]) -> bool {
+    if cfg!(windows) {
+        return false;
+    }
+    for a in args.iter().skip(1) {
+        if matches!(
+            a.as_str(),
+            "--verify"
+                | "--tui"
+                | "--screenshot"
+                | "--summary"
+                | "--top"
+                | "--json"
+                | "--export"
+                | "--csv"
+                | "--html"
+                | "--cairo"
+                | "-h"
+                | "--help"
+                | "-v"
+                | "--version"
+        ) {
+            return false;
+        }
+    }
+    true
+}
+
 fn main() {
     let args: Vec<String> = env::args().collect();
+
+    if should_use_webview(&args) {
+        let initial_path = args
+            .iter()
+            .skip(1)
+            .find(|a| !a.starts_with('-'))
+            .map(|s| s.as_str());
+        if let Ok(rc) = webui::run_webview_gui(initial_path) {
+            std::process::exit(rc);
+        }
+    }
+
     let c_strings: Vec<CString> = args
         .iter()
         .map(|s| CString::new(s.as_str()).unwrap_or_else(|_| CString::new("").unwrap()))

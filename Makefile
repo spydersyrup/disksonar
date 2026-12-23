@@ -2,15 +2,6 @@ CC ?= gcc
 WINCC ?= x86_64-w64-mingw32-gcc
 CFLAGS ?= -std=c11 -O2 -Wall -Wextra -Wno-unused-parameter -Wno-format-truncation
 
-SRCS = \
-	Sources/DiskSonar/DiskSonarApp.c \
-	Sources/DiskSonar/Theme/Theme.c \
-	Sources/DiskSonar/Utils/Utils.c \
-	Sources/DiskSonar/Utils/Canvas.c \
-	Sources/DiskSonar/Models/FileNode.c \
-	Sources/DiskSonar/Scanning/DiskScanner.c \
-	Sources/DiskSonar/Views/Views.c
-
 .PHONY: all linux windows deb run app package icon installer verify clean
 
 all: linux windows

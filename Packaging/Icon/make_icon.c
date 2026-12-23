@@ -1,11 +1,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
+#include <stdbool.h>
 #include <math.h>
 #include <string.h>
 
-/* Generates a crisp 512x512 RGBA icon for DiskSonar (squircle dark card with a 4-segment
- * sunburst ring and a 3x2 mini treemap below) and writes both a valid PNG and a Windows .ico file. */
+/* Generates a 512x512 RGBA icon for DiskSonar: a warm charcoal squircle with a precision
+ * ivory storage platter ring, a vermilion 90-degree active wedge, and a solid center spindle. */
 
 static uint32_t crc_table[256];
 static int crc_init = 0;
@@ -111,6 +112,14 @@ static int write_uncompressed_png(const char *path, const uint8_t *rgba, int w, 
     return 0;
 }
 
+static void blend_rgb(uint8_t *r, uint8_t *g, uint8_t *b, uint8_t sr, uint8_t sg, uint8_t sb, double alpha) {
+    if (alpha <= 0.0) return;
+    if (alpha >= 1.0) { *r = sr; *g = sg; *b = sb; return; }
+    *r = (uint8_t)(sr * alpha + (*r) * (1.0 - alpha));
+    *g = (uint8_t)(sg * alpha + (*g) * (1.0 - alpha));
+    *b = (uint8_t)(sb * alpha + (*b) * (1.0 - alpha));
+}
+
 static void render_icon(uint8_t *rgba, int size) {
     double s = (double)size / 512.0;
     for (int y = 0; y < size; y++) {
@@ -119,45 +128,56 @@ static void render_icon(uint8_t *rgba, int size) {
             double py = (y + 0.5) / s;
             uint8_t r = 0, g = 0, b = 0, a = 0;
 
-            /* Rounded squircle bounds [24..488] with corner radius 96 */
+            /* Smooth rounded squircle [24..488] with corner radius 108 */
             double cx = 256.0, cy = 256.0;
-            double dx = fabs(px - cx) - (232.0 - 96.0);
-            double dy = fabs(py - cy) - (232.0 - 96.0);
-            double dist = sqrt(fmax(dx, 0.0) * fmax(dx, 0.0) + fmax(dy, 0.0) * fmax(dy, 0.0)) - 96.0;
+            double dx = fabs(px - cx) - (232.0 - 108.0);
+            double dy = fabs(py - cy) - (232.0 - 108.0);
+            double dist = sqrt(fmax(dx, 0.0) * fmax(dx, 0.0) + fmax(dy, 0.0) * fmax(dy, 0.0)) - 108.0;
             if (dist <= 1.0) {
                 double cov = dist < -1.0 ? 1.0 : (0.5 - dist * 0.5);
-                /* Dark slate gradient #0E1015 to #191D26 */
+                /* Warm industrial charcoal tile (#1C1B1A to #141413) */
                 double t = py / 512.0;
-                r = (uint8_t)(14 + t * 14);
-                g = (uint8_t)(16 + t * 16);
-                b = (uint8_t)(21 + t * 22);
+                r = (uint8_t)(28 - t * 8);
+                g = (uint8_t)(27 - t * 7);
+                b = (uint8_t)(26 - t * 7);
                 a = (uint8_t)(cov * 255.0);
 
-                /* Sunburst center at (256, 198), inner R=52, outer R=118 */
-                double sdx = px - 256.0;
-                double sdy = py - 198.0;
-                double sr = sqrt(sdx * sdx + sdy * sdy);
-                if (sr >= 52.0 && sr <= 118.0) {
-                    double ang = atan2(sdy, sdx);
-                    if (ang < 0) ang += 6.283185307179586;
-                    /* 4 colored segments with 0.07 rad gap */
-                    if (ang > 0.04 && ang < 1.80) { r = 0xFF; g = 0x6B; b = 0x4A; }      /* Coral */
-                    else if (ang > 1.87 && ang < 3.40) { r = 0x7D; g = 0xD3; b = 0xFC; } /* Sky */
-                    else if (ang > 3.47 && ang < 4.85) { r = 0x86; g = 0xEF; b = 0xAC; } /* Mint */
-                    else if (ang > 4.92 && ang < 6.24) { r = 0xFC; g = 0xD3; b = 0x4D; } /* Amber */
-                } else if (sr < 38.0) {
-                    r = 0x24; g = 0x28; b = 0x34;
+                /* Subtle recessed inner rim */
+                if (dist > -10.0 && dist < -4.0) {
+                    blend_rgb(&r, &g, &b, 255, 255, 255, 0.06);
                 }
 
-                /* 3x2 Mini Treemap blocks at bottom [96..416] x [344..444] */
-                if (py >= 344.0 && py <= 390.0) {
-                    if (px >= 96.0 && px <= 228.0) { r = 0xFD; g = 0xA4; b = 0xAF; }
-                    else if (px >= 238.0 && px <= 336.0) { r = 0x93; g = 0xC5; b = 0xFD; }
-                    else if (px >= 346.0 && px <= 416.0) { r = 0x5E; g = 0xEA; b = 0xD4; }
-                } else if (py >= 400.0 && py <= 444.0) {
-                    if (px >= 96.0 && px <= 184.0) { r = 0xC4; g = 0xB5; b = 0xFD; }
-                    else if (px >= 194.0 && px <= 318.0) { r = 0xFD; g = 0xBA; b = 0x74; }
-                    else if (px >= 328.0 && px <= 416.0) { r = 0x86; g = 0xEF; b = 0xAC; }
+                /* Precision platter geometry centered at (256, 256) */
+                double sdx = px - 256.0;
+                double sdy = py - 256.0;
+                double sr = sqrt(sdx * sdx + sdy * sdy);
+                double ang = atan2(sdy, sdx); /* -PI..PI; top-right is -PI/2..0 */
+
+                /* Outer platter ring: R 94..152 */
+                double ring_out = 152.0 - sr;
+                double ring_in  = sr - 94.0;
+                double ring_cov = fmin(fmin(fmax(ring_out, 0.0), 1.5) / 1.5,
+                                       fmin(fmax(ring_in, 0.0), 1.5) / 1.5);
+                if (ring_cov > 0.0) {
+                    /* Clean 90-degree vermilion wedge in top-right (-PI/2 .. 0) with 0.08 rad crisp gap */
+                    bool is_wedge = (ang >= -1.5707963 + 0.06 && ang <= -0.06);
+                    bool is_gap   = (fabs(ang + 1.5707963) < 0.06 || fabs(ang) < 0.06);
+                    if (is_wedge) {
+                        blend_rgb(&r, &g, &b, 0xEA, 0x58, 0x0C, ring_cov); /* Vermilion #EA580C */
+                    } else if (!is_gap) {
+                        blend_rgb(&r, &g, &b, 0xF5, 0xF4, 0xF0, ring_cov); /* Warm Ivory #F5F4F0 */
+                    }
+                }
+
+                /* Inner precision track groove: R 66..70 */
+                if (sr >= 65.5 && sr <= 70.5) {
+                    blend_rgb(&r, &g, &b, 0xF5, 0xF4, 0xF0, 0.22);
+                }
+
+                /* Center solid spindle dot: R 34 */
+                double sp_cov = fmin(fmax(34.0 - sr, 0.0), 1.5) / 1.5;
+                if (sp_cov > 0.0) {
+                    blend_rgb(&r, &g, &b, 0xF5, 0xF4, 0xF0, sp_cov);
                 }
             }
             size_t idx = ((size_t)y * (size_t)size + (size_t)x) * 4;
