@@ -355,7 +355,7 @@ function setHover(id) {
     } else {
       const isHid = (state.breadcrumbs || []).some(b => b.name && b.name.startsWith('.'));
       readout.textContent = isHid
-        ? 'System / app folder — only move items you recognize to Trash'
+        ? 'System / app folder - only move items you recognize to Trash'
         : 'Click a folder to open · Right-click any item for options';
     }
   }

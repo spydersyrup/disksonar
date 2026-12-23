@@ -123,7 +123,9 @@ fn parse_action_json(body: &str) -> (String, String, i32) {
             chars.next();
         }
         match chars.peek() {
-            Some('"') => { chars.next(); }
+            Some('"') => {
+                chars.next();
+            }
             _ => break,
         }
         let key = parse_json_str(&mut chars);
@@ -238,23 +240,48 @@ fn handle_client(mut stream: TcpStream, bridge: Arc<BridgeHandle>, token: Arc<St
     };
 
     if method == "GET" && (path == "/" || path.starts_with("/?")) {
-        send_response(&mut stream, "200 OK", "text/html; charset=utf-8", INDEX_HTML.as_bytes());
+        send_response(
+            &mut stream,
+            "200 OK",
+            "text/html; charset=utf-8",
+            INDEX_HTML.as_bytes(),
+        );
         return;
     }
     if method == "GET" && path == "/styles.css" {
-        send_response(&mut stream, "200 OK", "text/css; charset=utf-8", STYLES_CSS.as_bytes());
+        send_response(
+            &mut stream,
+            "200 OK",
+            "text/css; charset=utf-8",
+            STYLES_CSS.as_bytes(),
+        );
         return;
     }
     if method == "GET" && path == "/icons.js" {
-        send_response(&mut stream, "200 OK", "application/javascript; charset=utf-8", ICONS_JS.as_bytes());
+        send_response(
+            &mut stream,
+            "200 OK",
+            "application/javascript; charset=utf-8",
+            ICONS_JS.as_bytes(),
+        );
         return;
     }
     if method == "GET" && path == "/views.js" {
-        send_response(&mut stream, "200 OK", "application/javascript; charset=utf-8", VIEWS_JS.as_bytes());
+        send_response(
+            &mut stream,
+            "200 OK",
+            "application/javascript; charset=utf-8",
+            VIEWS_JS.as_bytes(),
+        );
         return;
     }
     if method == "GET" && path == "/app.js" {
-        send_response(&mut stream, "200 OK", "application/javascript; charset=utf-8", APP_JS.as_bytes());
+        send_response(
+            &mut stream,
+            "200 OK",
+            "application/javascript; charset=utf-8",
+            APP_JS.as_bytes(),
+        );
         return;
     }
 
@@ -292,7 +319,11 @@ fn handle_client(mut stream: TcpStream, bridge: Arc<BridgeHandle>, token: Arc<St
             send_response(&mut stream, "404 Not Found", "text/plain", b"no icon");
             return;
         }
-        let icon_path = unsafe { CStr::from_ptr(path_buf.as_ptr() as *const c_char).to_string_lossy().into_owned() };
+        let icon_path = unsafe {
+            CStr::from_ptr(path_buf.as_ptr() as *const c_char)
+                .to_string_lossy()
+                .into_owned()
+        };
         let Ok(bytes) = std::fs::read(&icon_path) else {
             send_response(&mut stream, "404 Not Found", "text/plain", b"missing");
             return;
@@ -311,38 +342,69 @@ fn handle_client(mut stream: TcpStream, bridge: Arc<BridgeHandle>, token: Arc<St
     }
 
     if path.starts_with("/api/") && hdr_token != *token {
-        send_response(&mut stream, "403 Forbidden", "application/json", b"{\"error\":\"forbidden\"}");
+        send_response(
+            &mut stream,
+            "403 Forbidden",
+            "application/json",
+            b"{\"error\":\"forbidden\"}",
+        );
         return;
     }
 
     if method == "GET" && path == "/api/state" {
         let ptr = unsafe { dd_web_bridge_get_state_json(bridge.0) };
         if ptr.is_null() {
-            send_response(&mut stream, "500 Internal Server Error", "application/json", b"{}");
+            send_response(
+                &mut stream,
+                "500 Internal Server Error",
+                "application/json",
+                b"{}",
+            );
             return;
         }
         let body = unsafe { CStr::from_ptr(ptr).to_bytes().to_vec() };
         unsafe { dd_web_bridge_free_str(ptr) };
-        send_response(&mut stream, "200 OK", "application/json; charset=utf-8", &body);
+        send_response(
+            &mut stream,
+            "200 OK",
+            "application/json; charset=utf-8",
+            &body,
+        );
         return;
     }
 
     if method == "POST" && path == "/api/action" {
         let (action, arg1, arg2) = parse_action_json(&body_str);
         if action.is_empty() {
-            send_response(&mut stream, "400 Bad Request", "application/json", b"{\"ok\":false,\"error\":\"missing action\"}");
+            send_response(
+                &mut stream,
+                "400 Bad Request",
+                "application/json",
+                b"{\"ok\":false,\"error\":\"missing action\"}",
+            );
             return;
         }
         let c_act = CString::new(action).unwrap_or_else(|_| CString::new("").unwrap());
         let c_arg1 = CString::new(arg1).unwrap_or_else(|_| CString::new("").unwrap());
-        let ptr = unsafe { dd_web_bridge_action_json(bridge.0, c_act.as_ptr(), c_arg1.as_ptr(), arg2) };
+        let ptr =
+            unsafe { dd_web_bridge_action_json(bridge.0, c_act.as_ptr(), c_arg1.as_ptr(), arg2) };
         if ptr.is_null() {
-            send_response(&mut stream, "500 Internal Server Error", "application/json", b"{}");
+            send_response(
+                &mut stream,
+                "500 Internal Server Error",
+                "application/json",
+                b"{}",
+            );
             return;
         }
         let body = unsafe { CStr::from_ptr(ptr).to_bytes().to_vec() };
         unsafe { dd_web_bridge_free_str(ptr) };
-        send_response(&mut stream, "200 OK", "application/json; charset=utf-8", &body);
+        send_response(
+            &mut stream,
+            "200 OK",
+            "application/json; charset=utf-8",
+            &body,
+        );
         return;
     }
 
@@ -396,7 +458,8 @@ mod tests {
 
     #[test]
     fn test_parse_action_json_ignores_keys_in_strings() {
-        let body = r#"{"action":"reveal_path","arg1":"/tmp/weird \"arg2\":999/file\u0020name","arg2":42}"#;
+        let body =
+            r#"{"action":"reveal_path","arg1":"/tmp/weird \"arg2\":999/file\u0020name","arg2":42}"#;
         let (act, arg1, arg2) = parse_action_json(body);
         assert_eq!(act, "reveal_path");
         assert_eq!(arg1, "/tmp/weird \"arg2\":999/file name");

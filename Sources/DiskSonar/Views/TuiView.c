@@ -427,7 +427,7 @@ static void tui_render(TuiState *ts) {
         if (ts->queue.count == 0) {
             printf("\n  " C_MUTED "Trash queue is empty. Press 2 (Findings) or 3 (Browse) and hit Space to stage items." C_RESET "\n");
         } else {
-            printf("  " C_BOLD C_WHITE "Staged for OS Trash (%d items, %s)" C_RESET C_MUTED " — press 'd' to commit, 'c' to clear\n\n",
+            printf("  " C_BOLD C_WHITE "Staged for OS Trash (%d items, %s)" C_RESET C_MUTED " - press 'd' to commit, 'c' to clear\n\n",
                    ts->queue.count, q_sz);
             int list_rows = body_rows - 3;
             int start = 0;

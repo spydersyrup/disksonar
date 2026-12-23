@@ -235,7 +235,7 @@ function renderBrowse() {
             <span class="files-hero-unit">${szParts.unit}</span>
             <span class="files-hero-meta num">${list.length} item${list.length===1?'':'s'} here · ${totalItems.toLocaleString()} files inside</span>
           </div>
-          <div class="files-hover-readout" id="files-readout">${isHiddenFolder ? 'System / app folder — only move items you recognize to Trash' : 'Click a folder to open · Right-click any item for options'}</div>
+          <div class="files-hover-readout" id="files-readout">${isHiddenFolder ? 'System / app folder - only move items you recognize to Trash' : 'Click a folder to open · Right-click any item for options'}</div>
         </div>
 
         <div class="files-bar">

@@ -52,11 +52,11 @@ impl FileCategory {
             | "html" | "htm" | "tex" => Self::Document,
 
             "swift" | "m" | "mm" | "h" | "c" | "cc" | "cpp" | "hpp" | "js" | "mjs" | "cjs"
-            | "ts" | "tsx" | "jsx" | "json" | "py" | "pyc" | "rb" | "go" | "rs" | "java"
-            | "kt" | "class" | "jar" | "o" | "a" | "dylib" | "so" | "dll" | "pdb" | "node"
-            | "wasm" | "map" | "lock" | "yml" | "yaml" | "toml" | "xml" | "sh" | "zsh" | "css"
-            | "scss" | "less" | "gradle" | "pbxproj" | "storyboard" | "xib" | "sql" | "php"
-            | "vue" | "svelte" | "dart" | "lua" | "r" | "ipynb" | "tsbuildinfo" | "d" | "cs" => {
+            | "ts" | "tsx" | "jsx" | "json" | "py" | "pyc" | "rb" | "go" | "rs" | "java" | "kt"
+            | "class" | "jar" | "o" | "a" | "dylib" | "so" | "dll" | "pdb" | "node" | "wasm"
+            | "map" | "lock" | "yml" | "yaml" | "toml" | "xml" | "sh" | "zsh" | "css" | "scss"
+            | "less" | "gradle" | "pbxproj" | "storyboard" | "xib" | "sql" | "php" | "vue"
+            | "svelte" | "dart" | "lua" | "r" | "ipynb" | "tsbuildinfo" | "d" | "cs" => {
                 Self::Developer
             }
 

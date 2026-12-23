@@ -84,7 +84,10 @@ mod tests {
         assert_eq!(format_bytes(12_345_678), "12.3 MB");
         assert_eq!(format_bytes(-12_345_678), "-12.3 MB");
         let min_s = format_bytes(i64::MIN);
-        assert!(min_s.starts_with("-"), "format_bytes(i64::MIN) must be negative");
+        assert!(
+            min_s.starts_with("-"),
+            "format_bytes(i64::MIN) must be negative"
+        );
 
         assert_eq!(format_percent(0.0), "0%");
         assert_eq!(format_percent(0.0005), "<0.1%");
@@ -177,7 +180,10 @@ mod tests {
         );
 
         let full_a_neg = sha256_file_bounded(&path_a, -1, false).expect("hash full a neg");
-        assert_eq!(full_a, full_a_neg, "max_bytes < 0 must behave identically to max_bytes = 0");
+        assert_eq!(
+            full_a, full_a_neg,
+            "max_bytes < 0 must behave identically to max_bytes = 0"
+        );
 
         let _ = std::fs::remove_file(path_a);
         let _ = std::fs::remove_file(path_b);
@@ -186,7 +192,8 @@ mod tests {
 
     #[test]
     fn test_duplicate_hashing_identical_samples_different_middle() {
-        let dir = std::env::temp_dir().join(format!("disksonar_sample_test_{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("disksonar_sample_test_{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
 
         let path_a = dir.join("sample_a.dat");
@@ -244,7 +251,8 @@ mod tests {
     #[test]
     fn test_atomic_file_write_and_overwrite() {
         use crate::utils::write_file_atomic;
-        let dir = std::env::temp_dir().join(format!("disksonar_atomic_test_{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("disksonar_atomic_test_{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let target = dir.join("atomic_target.txt");
 
@@ -267,12 +275,22 @@ mod tests {
         use std::ffi::CString;
 
         unsafe {
-            assert!(!dd_exec_sync(std::ptr::null(), std::ptr::null(), std::ptr::null(), std::ptr::null()));
+            assert!(!dd_exec_sync(
+                std::ptr::null(),
+                std::ptr::null(),
+                std::ptr::null(),
+                std::ptr::null()
+            ));
         }
 
         let bad_cmd = CString::new("this_cmd_absolutely_does_not_exist_xyz123").unwrap();
         unsafe {
-            assert!(!dd_exec_sync(bad_cmd.as_ptr(), std::ptr::null(), std::ptr::null(), std::ptr::null()));
+            assert!(!dd_exec_sync(
+                bad_cmd.as_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                std::ptr::null()
+            ));
         }
     }
 }

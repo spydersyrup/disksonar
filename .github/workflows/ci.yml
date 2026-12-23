@@ -7,10 +7,18 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   linux-build-and-test:
     name: Linux Build & Verification
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -23,6 +31,9 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+
       - name: Run unit test suite
         run: cargo test --verbose
 
@@ -34,6 +45,12 @@ jobs:
           BIN=$(ls dist/disk* 2>/dev/null | head -n 1)
           "$BIN" --verify .
 
+      - name: Report binary size
+        run: |
+          SIZE=$(du -h dist/disksonar | cut -f1)
+          echo "Linux binary size: **${SIZE}**" >> "$GITHUB_STEP_SUMMARY"
+          ls -lh dist/disksonar
+
       - name: Upload Linux binary artifact
         uses: actions/upload-artifact@v4
         with:
@@ -44,6 +61,7 @@ jobs:
   windows-cross-compile:
     name: Windows Cross-Compile
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -57,6 +75,11 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-gnu
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: windows-cross
 
       - name: Build Windows executable
         run: make windows
@@ -79,6 +102,7 @@ jobs:
   hygiene:
     name: Code & Documentation Hygiene
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Check out repository
         uses: actions/checkout@v4

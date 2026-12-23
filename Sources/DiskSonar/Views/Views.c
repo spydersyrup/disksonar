@@ -907,7 +907,7 @@ static void draw_sunburst_arcs(DDAppState *st, DDCanvas *cv, double cx, double c
 
         double mid_a = cur_a + span * 0.5;
         double mid_r = (r_in + r_out) * 0.5;
-        // Only show real readable labels on generous slices — never ugly 2-letter abbreviations
+        // Only show real readable labels on generous slices, never ugly 2-letter abbreviations
         if (span * mid_r > 72.0 && ring_w > 26.0 && col.a > 0.5) {
             char lbl[18];
             dd_truncate_middle(nm, 12, lbl, sizeof(lbl));

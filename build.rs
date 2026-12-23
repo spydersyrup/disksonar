@@ -61,7 +61,10 @@ fn main() {
         ar_cmd.arg(obj);
     }
     let ar_status = ar_cmd.status().expect("Failed to invoke ar");
-    assert!(ar_status.success(), "Failed to archive libdisksonar_platform.a");
+    assert!(
+        ar_status.success(),
+        "Failed to archive libdisksonar_platform.a"
+    );
 
     println!("cargo:rustc-link-search=native={}", out_dir.display());
     println!("cargo:rustc-link-lib=static=disksonar_platform");
@@ -85,7 +88,9 @@ fn main() {
             }
         }
 
-        for lib in ["gdi32", "user32", "shell32", "ole32", "uuid", "comdlg32", "psapi", "advapi32"] {
+        for lib in [
+            "gdi32", "user32", "shell32", "ole32", "uuid", "comdlg32", "psapi", "advapi32",
+        ] {
             println!("cargo:rustc-link-lib=dylib={}", lib);
         }
     } else {
