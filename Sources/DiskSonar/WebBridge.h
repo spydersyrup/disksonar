@@ -15,8 +15,8 @@ char *dd_web_bridge_action_json(DDWebBridge *b, const char *action, const char *
 bool dd_web_bridge_get_app_icon_path(DDWebBridge *b, int app_index, char *out_buf, int cap);
 void dd_web_bridge_free_str(char *s);
 
-/* Opens a native GTK3 + WebKitGTK window pointing to url on Linux.
- * Returns 0 on normal close, or -1 if WebKitGTK is unavailable. */
+// Opens a native GTK3 + WebKitGTK window pointing to url on Linux.
+// Returns 0 on normal close, or -1 if WebKitGTK is unavailable.
 int dd_run_webview_window(const char *url, const char *title, int width, int height);
 
 #endif

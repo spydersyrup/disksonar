@@ -114,11 +114,11 @@ static int run_verification_suite(DDAppState *st, DDCanvas *cv, const char *scan
     printf("[PASS] Parallel scan completed -> %d nodes (%d folders) in %.3fs\n",
            (int)st->tree->node_count, (int)st->tree->folder_count, st->tree->scan_duration);
 
-    /* Overview tab verified */
+    // Overview tab verified
     printf("[PASS] Overview tab -> rendered hero storage ring, category breakdown, Ready to Clean, and Largest Items (%d controls)\n",
            dd_canvas_hit_count(cv));
 
-    /* Clean Up tab -> Safe Cleanup, Duplicates, Apps */
+    // Clean Up tab -> Safe Cleanup, Duplicates, Apps
     const DDHitRegion *h_clean = find_hit_by_action(cv, ACT_SWITCH_TAB, TAB_CLEANUP);
     if (!h_clean) { fprintf(stderr, "[FAIL] Missing Clean Up tab\n"); return 1; }
     dd_views_handle_click(st, cv, h_clean->rect.x + 4, h_clean->rect.y + 4, 1, false);
@@ -190,7 +190,7 @@ static int run_verification_suite(DDAppState *st, DDCanvas *cv, const char *scan
         printf("[PASS] Apps -> loaded %d installed apps\n", st->app_store.count);
     }
 
-    /* Browse Files tab -> List view, Search filter, Visual Map view */
+    // Browse Files tab -> List view, Search filter, Visual Map view
     const DDHitRegion *h_browse = find_hit_by_action(cv, ACT_SWITCH_TAB, TAB_BROWSE);
     if (!h_browse) { fprintf(stderr, "[FAIL] Missing Browse Files tab\n"); return 1; }
     dd_views_handle_click(st, cv, h_browse->rect.x + 4, h_browse->rect.y + 4, 1, false);

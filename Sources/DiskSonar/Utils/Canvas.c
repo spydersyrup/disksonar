@@ -887,7 +887,7 @@ void dd_canvas_draw_icon(DDCanvas *cv, DDIconType icon, double x, double y, doub
             break;
         }
         case ICON_SONAR: {
-            /* Braun-inspired precision platter ring + vermilion 90-degree wedge + center spindle */
+            // Braun-inspired precision platter ring + vermilion 90-degree wedge + center spindle
             double r_in = s * 0.24;
             double r_out = s * 0.42;
             DDColor vermilion = dd_color_hex(0xEA580C, col.a);

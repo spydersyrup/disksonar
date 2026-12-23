@@ -18,7 +18,7 @@
 #include <signal.h>
 #endif
 
-/* ANSI 24-bit Obsidian & Sapphire palette */
+// ANSI 24-bit Obsidian & Sapphire palette
 #define C_RESET   "\x1b[0m"
 #define C_BOLD    "\x1b[1m"
 #define C_DIM     "\x1b[2m"
@@ -126,10 +126,10 @@ static int tui_read_key(void) {
         if (read(STDIN_FILENO, &seq[0], 1) != 1) return 27;
         if (read(STDIN_FILENO, &seq[1], 1) != 1) return 27;
         if (seq[0] == '[') {
-            if (seq[1] == 'A') return 1000; /* Up */
-            if (seq[1] == 'B') return 1001; /* Down */
-            if (seq[1] == 'C') return 1002; /* Right */
-            if (seq[1] == 'D') return 1003; /* Left */
+            if (seq[1] == 'A') return 1000; // Up
+            if (seq[1] == 'B') return 1001; // Down
+            if (seq[1] == 'C') return 1002; // Right
+            if (seq[1] == 'D') return 1003; // Left
         }
         return 27;
     }
@@ -261,7 +261,7 @@ static void tui_render(TuiState *ts) {
 
     printf("\x1b[H\x1b[2J");
 
-    /* Header */
+    // Header
     char v_used[32], v_tot[32], q_sz[32];
     dd_format_bytes(ts->vol.used_bytes, v_used, sizeof(v_used));
     dd_format_bytes(ts->vol.total_bytes, v_tot, sizeof(v_tot));
@@ -277,7 +277,7 @@ static void tui_render(TuiState *ts) {
         printf(C_MUTED "0 items" C_RESET "\n");
     }
 
-    /* Tabs bar */
+    // Tabs bar
     static const char * const tab_names[4] = {"1 Overview", "2 Findings", "3 Browse", "4 Trash"};
     printf(" ");
     for (int t = 0; t < 4; t++) {
@@ -372,7 +372,7 @@ static void tui_render(TuiState *ts) {
                        sz, age, trunc_p);
             }
 
-            /* Plain-English Explanation Panel */
+            // Plain-English Explanation Panel
             const FindingRow *fr = &ts->findings[ts->sel_finding];
             const DDQuickWinGroup *sgrp = &ts->qw.groups[fr->group_idx];
             char sel_path[512];
@@ -444,7 +444,7 @@ static void tui_render(TuiState *ts) {
         }
     }
 
-    /* Footer */
+    // Footer
     printf("\x1b[%d;1H", rows - 1);
     for (int i = 0; i < cols; i++) printf(C_DIM C_MUTED "\xe2\x94\x80");
     printf(C_RESET "\n");

@@ -100,7 +100,7 @@ static double draw_segmented_pills(DDCanvas *cv, const DDTheme *th, double x, do
                                    const char * const *labels, const char * const *hit_labels,
                                    int count, int active_idx, int action, double font_sz, double pad_x, bool accent_bar) {
     (void)accent_bar;
-    /* Modern macOS/Linear elevated segmented switch */
+    // Modern macOS/Linear elevated segmented switch
     double ws[16], total_w = 0.0;
     for (int i = 0; i < count; i++) {
         ws[i] = dd_canvas_measure_text(cv, labels[i], font_sz, true, false) + pad_x;
@@ -307,14 +307,14 @@ static void render_top_bar(DDAppState *st, DDCanvas *cv, int W) {
     dd_canvas_fill_rect(cv, bar, th->panel);
     dd_canvas_fill_rect(cv, (DDRect){0, 53.0, (double)W, 1.0}, th->divider);
 
-    /* Left: Compact Braun icon mark + wordmark */
+    // Left: Compact Braun icon mark + wordmark
     double x = 20.0;
     DDRect logo_tile = {x, 13.0, 28.0, 28.0};
     dd_canvas_round_rect(cv, logo_tile, 5.0, dd_color_hex(0x18181B, 1.0), th->border, 1.0);
     dd_canvas_draw_icon(cv, ICON_SONAR, x + 4.0, 17.0, 20.0, dd_color_hex(0xF4F4F5, 1.0));
     dd_canvas_text(cv, x + 36.0, 32.0, "DiskSonar", 14.5, true, false, th->text);
 
-    /* Native flat underline tabs (no capsule pill track) */
+    // Native flat underline tabs (no capsule pill track)
     static const char * const main_tabs[3] = {"Overview", "Clean Up", "Browse Files"};
     double tx = x + 136.0;
     for (int i = 0; i < 3; i++) {
@@ -329,7 +329,7 @@ static void render_top_bar(DDAppState *st, DDCanvas *cv, int W) {
         tx += tw + 4.0;
     }
 
-    /* Right: Scan Folder, Trash (plain text count, no floating badge), Theme toggle */
+    // Right: Scan Folder, Trash (plain text count, no floating badge), Theme toggle
     double rx = (double)W - 20.0;
 
     DDRect theme_btn = {rx - 32.0, 11.0, 32.0, 32.0};
@@ -907,7 +907,7 @@ static void draw_sunburst_arcs(DDAppState *st, DDCanvas *cv, double cx, double c
 
         double mid_a = cur_a + span * 0.5;
         double mid_r = (r_in + r_out) * 0.5;
-        /* Only show real readable labels on generous slices — never ugly 2-letter abbreviations */
+        // Only show real readable labels on generous slices — never ugly 2-letter abbreviations
         if (span * mid_r > 72.0 && ring_w > 26.0 && col.a > 0.5) {
             char lbl[18];
             dd_truncate_middle(nm, 12, lbl, sizeof(lbl));
@@ -937,7 +937,7 @@ static void render_viz_sunburst(DDAppState *st, DDCanvas *cv, DDRect area) {
     if (levels < 2) levels = 2;
     double ring_w = (max_r - r_center) / (double)levels;
 
-    /* Subtle base ring track */
+    // Subtle base ring track
     dd_canvas_arc_ring(cv, cx, cy, r_center + 5.0, r_center + 5.0 + ring_w - 3.5, 0.0, 2.0 * M_PI, th->track, dd_color_hex(0,0));
 
     draw_sunburst_arcs(st, cv, cx, cy, r_center + 5.0, ring_w, st->current_folder, 1, levels, -M_PI * 0.5, 1.5 * M_PI, 0);
@@ -2101,7 +2101,7 @@ static void render_findings_tab(DDAppState *st, DDCanvas *cv, DDRect area) {
     }
     y += 44.0;
 
-    /* Plain summary header matching the Select All Safe count clearly */
+    // Plain summary header matching the Select All Safe count clearly
     DDRect sum = {x, y, w, 64.0};
     if (!th->is_dark) dd_canvas_shadow(cv, sum, 12.0, 10.0, 2.0, 0.05);
     dd_canvas_round_rect(cv, sum, 12.0, th->card, th->border, 1.0);
@@ -3125,14 +3125,14 @@ static void render_left_rail(DDAppState *st, DDCanvas *cv, DDRect rail) {
     double w = rail.w - 28.0;
     double y = rail.y + 18.0;
 
-    /* Brand mark */
+    // Brand mark
     DDRect logo_tile = {x, y, 28.0, 28.0};
     dd_canvas_round_rect(cv, logo_tile, 8.0, dd_color_hex(0x111827, 1.0), th->is_dark ? th->border : dd_color_hex(0, 0), th->is_dark ? 1.0 : 0.0);
     dd_canvas_draw_icon(cv, ICON_SONAR, x + 4.0, y + 4.0, 20.0, dd_color_hex(0xFFFFFF, 1.0));
     dd_canvas_text(cv, x + 36.0, y + 19.5, "DiskSonar", 15.0, true, false, th->text);
     y += 48.0;
 
-    /* 5 flat navigation items (floating modern selection, zero legacy side stripe) */
+    // 5 flat navigation items (floating modern selection, zero legacy side stripe)
     static const struct { const char *label; DDIconType icon; DDTab tab; } nav[5] = {
         {"Overview",     ICON_SONAR,  TAB_OVERVIEW},
         {"Safe Cleanup", ICON_TRASH,  TAB_CLEANUP},
@@ -3166,7 +3166,7 @@ static void render_left_rail(DDAppState *st, DDCanvas *cv, DDRect rail) {
     dd_canvas_fill_rect(cv, (DDRect){x, y, w, 1.0}, th->divider);
     y += 18.0;
 
-    /* Quick Locations always 1 click away */
+    // Quick Locations always 1 click away
     dd_canvas_text(cv, x + 4.0, y + 8.0, "LOCATIONS", 10.0, true, false, th->text_tertiary);
     y += 18.0;
 
@@ -3200,7 +3200,7 @@ static void render_left_rail(DDAppState *st, DDCanvas *cv, DDRect rail) {
         y += 32.0;
     }
 
-    /* Pinned Bottom Footer: Drive space + Choose Folder + Trash + Theme */
+    // Pinned Bottom Footer: Drive space + Choose Folder + Trash + Theme
     double fy = rail.y + rail.h - 150.0;
     if (fy > y + 12.0) {
         dd_canvas_fill_rect(cv, (DDRect){x, fy, w, 1.0}, th->divider);
@@ -3291,7 +3291,7 @@ static void render_overview_tab(DDAppState *st, DDCanvas *cv, DDRect area) {
         return;
     }
 
-    /* Modern Floating Elevated Storage Hero Card */
+    // Modern Floating Elevated Storage Hero Card
     double pad = 20.0;
     double gap = 16.0;
     double hdr_h = 162.0;
@@ -3304,7 +3304,7 @@ static void render_overview_tab(DDAppState *st, DDCanvas *cv, DDRect area) {
     double vol_ratio = st->primary_vol.total_bytes > 0 ? ((double)st->primary_vol.used_bytes / (double)st->primary_vol.total_bytes) : 0.0;
     if (vol_ratio > 1.0) vol_ratio = 1.0;
 
-    /* Clean modern storage ring */
+    // Clean modern storage ring
     double rcx = px + 34.0;
     double rcy = hdr.y + 48.0;
     dd_canvas_arc_ring(cv, rcx, rcy, 23.0, 31.0, 0.0, 2.0 * M_PI, th->track, dd_color_hex(0,0));
@@ -3377,13 +3377,13 @@ static void render_overview_tab(DDAppState *st, DDCanvas *cv, DDRect area) {
         lx += iw;
     }
 
-    /* Full-Height Two-Card Split Below Header */
+    // Full-Height Two-Card Split Below Header
     DDRect split = {area.x + pad, hdr.y + hdr.h + gap, area.w - pad * 2.0, area.h - (pad * 2.0 + hdr_h + gap)};
     double left_w = (split.w >= 760.0) ? floor((split.w - gap) * 0.42) : split.w;
     DDRect p_clean = {split.x, split.y, left_w, split.h};
     DDRect p_files = {split.x + left_w + gap, split.y, split.w - left_w - gap, split.h};
 
-    /* Left Card: Safe to Clean */
+    // Left Card: Safe to Clean
     if (!th->is_dark) dd_canvas_shadow(cv, p_clean, 12.0, 10.0, 2.0, 0.05);
     dd_canvas_round_rect(cv, p_clean, 12.0, th->card, th->border, 1.0);
     dd_canvas_push_clip(cv, p_clean);
@@ -3423,7 +3423,7 @@ static void render_overview_tab(DDAppState *st, DDCanvas *cv, DDRect area) {
             draw_outline_button(cv, th, (DDRect){cx0 + cw0 - 68.0, cy + 7.0, 68.0, 26.0}, "Select", false, ACT_QUICK_WIN_STAGE_ALL, g, 0, NULL);
             cy += 44.0;
 
-            /* Show up to 3 top items directly under each group */
+            // Show up to 3 top items directly under each group
             int lim = grp->item_count < 3 ? grp->item_count : 3;
             for (int k = 0; k < lim && cy + 32.0 < p_clean.y + p_clean.h; k++) {
                 int32_t nidx = grp->items[k];
@@ -3446,7 +3446,7 @@ static void render_overview_tab(DDAppState *st, DDCanvas *cv, DDRect area) {
     }
     dd_canvas_pop_clip(cv);
 
-    /* Right Card: Biggest Folders & Files */
+    // Right Card: Biggest Folders & Files
     if (split.w >= 760.0) {
         if (!th->is_dark) dd_canvas_shadow(cv, p_files, 12.0, 10.0, 2.0, 0.05);
         dd_canvas_round_rect(cv, p_files, 12.0, th->card, th->border, 1.0);
@@ -4425,7 +4425,7 @@ bool dd_views_handle_click(DDAppState *st, DDCanvas *cv, double mx, double my, i
     int hit_idx = dd_canvas_hit_test(cv, mx, my);
     if (button == 1 && hit_idx >= 0) {
         const DDHitRegion *h = dd_canvas_get_hit(cv, hit_idx);
-        st->focused_hit_idx = -1; /* Focus ring is for keyboard Tab navigation only */
+        st->focused_hit_idx = -1; // Focus ring is for keyboard Tab navigation only
         return dd_views_handle_action(st, h);
     }
 

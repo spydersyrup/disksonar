@@ -483,7 +483,7 @@ static void walk_quick_wins(const DDFileTree *tree, int32_t idx, uint32_t active
     const char *name = dd_node_name(tree, idx);
     const char *pname = (n->parent_idx >= 0) ? dd_node_name(tree, n->parent_idx) : "";
 
-    /* Never flag or descend into protected security/repo directories or Trash itself */
+    // Never flag or descend into protected security/repo directories or Trash itself
     if (idx > 0 && (dd_is_protected_path(NULL, name, NULL) ||
                     str_eq_ci(name, "Trash") || str_eq_ci(name, ".Trash") ||
                     (str_eq_ci(name, "log") && str_eq_ci(pname, "var")))) {
@@ -492,7 +492,7 @@ static void walk_quick_wins(const DDFileTree *tree, int32_t idx, uint32_t active
 
     uint32_t matched_here = 0;
     if (n->is_directory) {
-        /* 0: Build artifacts */
+        // 0: Build artifacts
         if (!(active_mask & (1u << 0)) &&
             (strcmp(name, "build") == 0 || strcmp(name, ".build") == 0 || strcmp(name, "dist") == 0 ||
              strcmp(name, ".next") == 0 || strcmp(name, ".nuxt") == 0 || strcmp(name, "target") == 0 ||
@@ -501,7 +501,7 @@ static void walk_quick_wins(const DDFileTree *tree, int32_t idx, uint32_t active
             add_qw_match(&qw->groups[0], tree, idx);
             matched_here |= (1u << 0);
         }
-        /* 1: Package caches & dependencies */
+        // 1: Package caches & dependencies
         if (!(active_mask & (1u << 1)) &&
             (str_eq_ci(name, "node_modules") || str_eq_ci(name, ".npm") || str_eq_ci(name, ".pnpm-store") ||
              str_eq_ci(name, ".yarn") || str_eq_ci(name, "bower_components") ||
@@ -511,7 +511,7 @@ static void walk_quick_wins(const DDFileTree *tree, int32_t idx, uint32_t active
             add_qw_match(&qw->groups[1], tree, idx);
             matched_here |= (1u << 1);
         }
-        /* 2: Docker, Containers & VMs */
+        // 2: Docker, Containers & VMs
         if (!(active_mask & (1u << 2)) &&
             (str_eq_ci(name, "CoreSimulator") || str_eq_ci(name, "VirtualBox VMs") ||
              str_eq_ci(name, "containers") || str_eq_ci(name, ".docker") ||
@@ -520,7 +520,7 @@ static void walk_quick_wins(const DDFileTree *tree, int32_t idx, uint32_t active
             add_qw_match(&qw->groups[2], tree, idx);
             matched_here |= (1u << 2);
         }
-        /* 3: Local AI Models & Sessions */
+        // 3: Local AI Models & Sessions
         if (!(active_mask & (1u << 3)) &&
             (str_eq_ci(name, ".ollama") || str_eq_ci(name, "huggingface") ||
              str_eq_ci(name, ".lmstudio") || str_eq_ci(name, ".claude") ||
@@ -528,7 +528,7 @@ static void walk_quick_wins(const DDFileTree *tree, int32_t idx, uint32_t active
             add_qw_match(&qw->groups[3], tree, idx);
             matched_here |= (1u << 3);
         }
-        /* 4: Old Toolchains & IDE Caches */
+        // 4: Old Toolchains & IDE Caches
         if (!(active_mask & (1u << 4)) &&
             (str_eq_ci(name, "DerivedData") || str_eq_ci(name, ".rustup") ||
              str_eq_ci(name, ".nvm") || str_eq_ci(name, ".pyenv") || str_eq_ci(name, ".rbenv") ||
@@ -537,7 +537,7 @@ static void walk_quick_wins(const DDFileTree *tree, int32_t idx, uint32_t active
             add_qw_match(&qw->groups[4], tree, idx);
             matched_here |= (1u << 4);
         }
-        /* 5: Caches & logs */
+        // 5: Caches & logs
         if (!(active_mask & (1u << 5)) &&
             (str_eq_ci(name, ".cache") || str_eq_ci(name, "Caches") || str_eq_ci(name, "Logs") ||
              str_eq_ci(name, "CrashReports") ||
@@ -546,7 +546,7 @@ static void walk_quick_wins(const DDFileTree *tree, int32_t idx, uint32_t active
             add_qw_match(&qw->groups[5], tree, idx);
             matched_here |= (1u << 5);
         }
-        /* 6: Downloads */
+        // 6: Downloads
         if (!(active_mask & (1u << 6)) && str_eq_ci(name, "Downloads")) {
             add_qw_match(&qw->groups[6], tree, idx);
             matched_here |= (1u << 6);
@@ -607,7 +607,7 @@ void dd_quick_wins_compute_for(const DDFileTree *tree, int32_t root_idx, DDQuick
     int write_idx = 0;
     for (int i = 0; i < 8; i++) {
         if (out_qw->groups[i].item_count > 0 && out_qw->groups[i].total_size > 0) {
-            /* Sort items within group descending by size_on_disk */
+            // Sort items within group descending by size_on_disk
             DDQuickWinGroup *g = &out_qw->groups[i];
             for (int a = 0; a < g->item_count - 1; a++) {
                 for (int b = a + 1; b < g->item_count; b++) {
@@ -628,7 +628,7 @@ void dd_quick_wins_compute_for(const DDFileTree *tree, int32_t root_idx, DDQuick
     }
     out_qw->group_count = write_idx;
 
-    /* Sort safe-to-clean groups first, then descending by total_size */
+    // Sort safe-to-clean groups first, then descending by total_size
     for (int i = 0; i < out_qw->group_count - 1; i++) {
         for (int j = i + 1; j < out_qw->group_count; j++) {
             bool swap = false;
@@ -924,7 +924,7 @@ static bool move_single_to_trash(const char *path) {
     int attempt = 0;
     int info_fd = -1;
 
-    /* Reserve a unique .trashinfo slot atomically via O_CREAT | O_EXCL */
+    // Reserve a unique .trashinfo slot atomically via O_CREAT | O_EXCL
     while (attempt < 1000) {
         if (attempt == 0) {
             snprintf(dest_file, sizeof(dest_file), "%s/%s", files_dir, base);
@@ -971,7 +971,7 @@ static bool move_single_to_trash(const char *path) {
 
     bool moved = false;
 #if defined(__linux__) && defined(SYS_renameat2)
-    /* RENAME_NOREPLACE == 1 on Linux */
+    // RENAME_NOREPLACE == 1 on Linux
     if (syscall(SYS_renameat2, AT_FDCWD, path, AT_FDCWD, dest_file, 1u) == 0) {
         moved = true;
     }
@@ -1032,7 +1032,7 @@ void dd_trash_move_paths(char paths[][512], int count, DDTrashResult *out_res) {
 
     qsort(paths, (size_t)count, 512, cmp_path_len);
 
-    /* Heap allocate rather than 1 MiB fixed stack array to prevent stack overflows */
+    // Heap allocate rather than 1 MiB fixed stack array to prevent stack overflows
     typedef char PathEntry[512];
     PathEntry *trashed = (PathEntry *)calloc(2048, sizeof(PathEntry));
     if (!trashed) {

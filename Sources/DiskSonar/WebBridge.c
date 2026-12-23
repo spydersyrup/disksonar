@@ -161,7 +161,6 @@ static void jb_sunburst_node(JsonBuf *jb, const DDFileTree *tree, int32_t idx, i
                 int32_t cidx = fe->children[i];
                 const DDFileNode *cn = &tree->nodes[cidx];
                 if (cn->is_deleted || cn->size_on_disk <= 0) continue;
-                /* Skip microscopic slices (<0.35% of parent) beyond first 12 to keep ring crisp */
                 if (emitted >= 12 && ((double)cn->size_on_disk / (double)psize) < 0.0035) break;
                 if (emitted > 0) jb_puts(jb, ",");
                 jb_sunburst_node(jb, tree, cidx, depth + 1, max_depth);
@@ -202,7 +201,7 @@ DDWebBridge *dd_web_bridge_create(void) {
     InitializeCriticalSection(&b->mu);
 #endif
     dd_app_state_init(&b->st);
-    dd_apps_start_load(&b->st.app_store); /* Preload apps in background so Apps tab opens without delay */
+    dd_apps_start_load(&b->st.app_store); // Preload apps in background.
     return b;
 }
 
@@ -821,7 +820,7 @@ int dd_run_webview_window(const char *url, const char *title, int width, int hei
     char **argv = NULL;
     f_init(&argc, &argv);
 
-    void *win = f_win_new(0); /* GTK_WINDOW_TOPLEVEL */
+    void *win = f_win_new(0); // GTK_WINDOW_TOPLEVEL
     g_gtk_win = win;
     void (*f_set_dec)(void *, int) = (void (*)(void *, int))dlsym(gtk, "gtk_window_set_decorated");
     g_f_iconify = (void (*)(void *))dlsym(gtk, "gtk_window_iconify");
