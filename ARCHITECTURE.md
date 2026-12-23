@@ -1,6 +1,6 @@
-# DiskSonar Architecture
+# DiskDive Architecture
 
-DiskSonar is a high-performance native disk storage analyzer and cleanup utility built in C11 with a Rust host bridge. It maps directory trees, computes aggregated usage, detects duplicate files, and provides nine real-time visualizations and headless terminal reports.
+DiskDive is a high-performance native disk storage analyzer and cleanup utility built in C11 with a Rust host bridge. It maps directory trees, computes aggregated usage, detects duplicate files, and provides nine real-time visualizations and headless terminal reports.
 
 There are zero external runtime GUI dependencies. The application renders directly into an in-memory 32-bit ARGB software canvas and blits directly to the native display server (X11 on Linux via XImage/MIT-SHM, and Win32 GDI on Windows via Device Context DIBs).
 
@@ -39,7 +39,7 @@ The application is structured into modular subsystems:
 
 ## 2. In-Memory Storage & Flat Arena Layout
 
-To analyze millions of files within minimal memory, DiskSonar avoids pointer-heavy tree node hierarchies. Instead, all entries are stored in contiguous arena buffers:
+To analyze millions of files within minimal memory, DiskDive avoids pointer-heavy tree node hierarchies. Instead, all entries are stored in contiguous arena buffers:
 
 - **Node Arena (`DDFileNode`)**: Fixed 48-byte struct containing file metadata (logical size, size on disk, timestamps, category, flags, parent index, first child index, and sibling index).
 - **String Pool**: File and folder names are interned into a sequential character buffer. A million nodes occupy approximately 60 MB of RAM.
@@ -55,7 +55,7 @@ Filesystem crawling scales across all available CPU cores:
 - **Work-Stealing Queue**: A lock-free or mutex-protected directory stack distributes directories among idle threads.
 - **Fast System Calls**: Uses `fstatat` with `AT_SYMLINK_NOFOLLOW` on Linux to avoid symlink loops, and `FindFirstFileExA` / `FindNextFileA` with `FindExInfoBasic` on Windows.
 - **Kernel Guard Rails**: Virtual kernel filesystems (`/proc`, `/sys`, `/dev`, `/run`) are automatically skipped on Linux to prevent kernel deadlocks.
-- **Ignore Rules**: Honors `.disksonarignore` files at each folder level, as well as command-line `--exclude` glob patterns.
+- **Ignore Rules**: Honors `.diskdiveignore` files at each folder level, as well as command-line `--exclude` glob patterns.
 
 ---
 
@@ -89,7 +89,7 @@ The duplicate engine uses a three-pass progressive filter to minimize disk I/O:
 
 ## 6. Safe Cleanup & Trash Integration
 
-DiskSonar enforces a strict zero-accidental-deletion policy:
+DiskDive enforces a strict zero-accidental-deletion policy:
 
 - **No Immediate Unlink**: Clicking an item never deletes it immediately. Items must be staged in the inspectable **Staging Area**.
 - **Interactive Review**: The user reviews staged item counts, file paths, and total reclaimable bytes.

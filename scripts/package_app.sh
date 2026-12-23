@@ -12,7 +12,7 @@ mkdir -p "${LINUX_STAGE}/bin" "${LINUX_STAGE}/share/applications" "${LINUX_STAGE
 
 cp -f "dist/${APP_EXEC}" "${LINUX_STAGE}/bin/${APP_EXEC}"
 cp -f "dist/${APP_EXEC}.desktop" "${LINUX_STAGE}/share/applications/${APP_EXEC}.desktop"
-cp -f "Packaging/Icon/disksonar.png" "${LINUX_STAGE}/share/icons/hicolor/512x512/apps/${APP_EXEC}.png"
+cp -f "Packaging/Icon/diskdive.png" "${LINUX_STAGE}/share/icons/hicolor/512x512/apps/${APP_EXEC}.png"
 cp -f "README.md" "${LINUX_STAGE}/README.md"
 
 tar -czf "dist/${APP_NAME}-${VERSION}-linux-x86_64.tar.gz" -C dist "${APP_NAME}-${VERSION}-linux-x86_64"
@@ -20,9 +20,9 @@ tar -czf "dist/${APP_NAME}-${VERSION}-linux-x86_64.tar.gz" -C dist "${APP_NAME}-
 if [ -f "dist/${APP_WIN_EXEC}" ]; then
     mkdir -p "${WIN_STAGE}"
     cp -f "dist/${APP_WIN_EXEC}" "${WIN_STAGE}/${APP_WIN_EXEC}"
-    cp -f "Packaging/Icon/disksonar.png" "${WIN_STAGE}/${APP_EXEC}.png"
-    if [ -f "Packaging/Windows/disksonar.ico" ]; then
-        cp -f "Packaging/Windows/disksonar.ico" "${WIN_STAGE}/disksonar.ico"
+    cp -f "Packaging/Icon/diskdive.png" "${WIN_STAGE}/${APP_EXEC}.png"
+    if [ -f "Packaging/Windows/diskdive.ico" ]; then
+        cp -f "Packaging/Windows/diskdive.ico" "${WIN_STAGE}/diskdive.ico"
     fi
     if [ -f "Packaging/Windows/preinstall_info.txt" ]; then
         cp -f "Packaging/Windows/preinstall_info.txt" "${WIN_STAGE}/preinstall_info.txt"
@@ -42,7 +42,7 @@ if command -v dpkg-deb >/dev/null 2>&1 && [ -f "dist/${APP_EXEC}" ]; then
 
     cp -f "dist/${APP_EXEC}" "${DEB_STAGE}/usr/bin/${APP_EXEC}"
     cp -f "dist/${APP_EXEC}.desktop" "${DEB_STAGE}/usr/share/applications/${APP_EXEC}.desktop"
-    cp -f "Packaging/Icon/disksonar.png" "${DEB_STAGE}/usr/share/icons/hicolor/512x512/apps/${APP_EXEC}.png"
+    cp -f "Packaging/Icon/diskdive.png" "${DEB_STAGE}/usr/share/icons/hicolor/512x512/apps/${APP_EXEC}.png"
     cp -f "README.md" "${DEB_STAGE}/usr/share/doc/${APP_EXEC}/README.md"
     cp -f "LICENSE" "${DEB_STAGE}/usr/share/doc/${APP_EXEC}/copyright"
 
@@ -54,7 +54,7 @@ Priority: optional
 Architecture: amd64
 Maintainer: spydersyrup <spydersyrup@gmail.com>
 Description: Native disk storage analyzer with multi-view visualizations
- DiskSonar is a fast disk storage visualizer and cleanup tool built in
+ DiskDive is a fast disk storage visualizer and cleanup tool built in
  Rust and C. It features parallel directory scanning, duplicate detection,
  and interactive treemap, flame, sunburst, and age map views.
 Homepage: https://github.com/spydersyrup/disksonar

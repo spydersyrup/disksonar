@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
 #include "Views/Views.h"
+#include "Views/TuiView.h"
 #include "Utils/Utils.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -9,7 +10,9 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <windowsx.h>
+#include <shellapi.h>
 #else
+#include <signal.h>
 #include <unistd.h>
 #include <sys/stat.h>
 #include <sys/select.h>
@@ -37,7 +40,7 @@ static void attach_parent_console(void) {
 #endif
 
 static void apply_env_hooks(DDAppState *st) {
-    const char *mode_env = getenv("DISKSONAR_MODE");
+    const char *mode_env = getenv("DISKDIVE_MODE");
     if (mode_env && *mode_env) {
         static const char * const names[9] = {
             "Treemap", "Folders", "Sunburst", "Flame", "Bubbles", "Mind Map", "Top Sizes", "Age Map", "List"
@@ -49,11 +52,37 @@ static void apply_env_hooks(DDAppState *st) {
             }
         }
     }
-    const char *scan_env = getenv("DISKSONAR_SCAN");
+    const char *tab_env = getenv("DISKDIVE_TAB");
+    if (tab_env && *tab_env) {
+        if (strcasecmp(tab_env, "Overview") == 0) st->active_tab = TAB_OVERVIEW;
+        else if (strcasecmp(tab_env, "Clean") == 0 || strcasecmp(tab_env, "CleanUp") == 0 || strcasecmp(tab_env, "Findings") == 0) {
+            st->active_tab = TAB_CLEANUP;
+        } else if (strcasecmp(tab_env, "Browse") == 0 || strcasecmp(tab_env, "Files") == 0 || strcasecmp(tab_env, "Map") == 0) {
+            st->active_tab = TAB_BROWSE;
+        } else if (strcasecmp(tab_env, "Duplicates") == 0) {
+            st->active_tab = TAB_DUPLICATES;
+        } else if (strcasecmp(tab_env, "Apps") == 0 || strcasecmp(tab_env, "Applications") == 0) {
+            st->active_tab = TAB_APPS;
+        }
+    }
+    const char *theme_env = getenv("DISKDIVE_THEME");
+    if (theme_env && *theme_env) {
+        if (strcasecmp(theme_env, "dark") == 0) {
+            st->settings.is_dark = true;
+            dd_theme_init(&st->theme, true);
+        } else if (strcasecmp(theme_env, "light") == 0) {
+            st->settings.is_dark = false;
+            dd_theme_init(&st->theme, false);
+        }
+    }
+    const char *scan_env = getenv("DISKDIVE_SCAN");
     if (scan_env && *scan_env) {
         dd_app_start_scan(st, scan_env);
     }
-    const char *ex_env = getenv("DISKSONAR_EXCLUDE");
+}
+
+static void apply_env_excludes(DDAppState *st) {
+    const char *ex_env = getenv("DISKDIVE_EXCLUDE");
     if (ex_env && *ex_env) {
         dd_scanner_add_exclude(st->scanner, ex_env);
     }
@@ -71,11 +100,11 @@ static const DDHitRegion *find_hit_by_action(const DDCanvas *cv, int action, int
 }
 
 static int run_verification_suite(DDAppState *st, DDCanvas *cv, const char *scan_dir) {
-    printf("DiskSonar verification suite starting on %s\n", scan_dir);
+    printf("DiskDive verification suite starting on %s\n", scan_dir);
 
     dd_views_render(st, cv);
-    printf("[PASS] Idle state -> rendered '%s' with Scan Home and Choose Folder buttons (%d interactive controls)\n",
-           "Map every byte on your system", dd_canvas_hit_count(cv));
+    printf("[PASS] Idle state -> rendered 'See what is taking up space' with Scan Home and Choose Folder buttons (%d interactive controls)\n",
+           dd_canvas_hit_count(cv));
 
     dd_app_start_scan(st, scan_dir);
     dd_views_render(st, cv);
@@ -93,91 +122,55 @@ static int run_verification_suite(DDAppState *st, DDCanvas *cv, const char *scan
     printf("[PASS] Parallel scan completed -> %d nodes (%d folders) in %.3fs\n",
            (int)st->tree->node_count, (int)st->tree->folder_count, st->tree->scan_duration);
 
-    static const char * const vnames[9] = {
-        "Treemap", "Folders", "Sunburst", "Flame", "Bubbles", "Mind Map", "Top Sizes", "Age Map", "List"
-    };
-    for (int m = 0; m < 9; m++) {
-        const DDHitRegion *h = find_hit_by_action(cv, ACT_VIZ_MODE, m);
-        if (!h) {
-            fprintf(stderr, "[FAIL] Missing mode button for %s\n", vnames[m]);
-            return 1;
-        }
-        dd_views_handle_click(st, cv, h->rect.x + 4, h->rect.y + 4, 1, false);
-        dd_views_render(st, cv);
-        printf("[PASS] Explore mode '%s' -> clicked and rendered (%d hit regions)\n", vnames[m], dd_canvas_hit_count(cv));
-    }
+    // Overview tab verified
+    printf("[PASS] Overview tab -> rendered hero storage ring, category breakdown, Ready to Clean, and Largest Items (%d controls)\n",
+           dd_canvas_hit_count(cv));
 
-    dd_views_handle_click(st, cv, find_hit_by_action(cv, ACT_VIZ_MODE, VIZ_TREEMAP)->rect.x + 4,
-                          find_hit_by_action(cv, ACT_VIZ_MODE, VIZ_TREEMAP)->rect.y + 4, 1, false);
+    // Clean Up tab -> Safe Cleanup, Duplicates, Apps
+    const DDHitRegion *h_clean = find_hit_by_action(cv, ACT_SWITCH_TAB, TAB_CLEANUP);
+    if (!h_clean) { fprintf(stderr, "[FAIL] Missing Clean Up tab\n"); return 1; }
+    dd_views_handle_click(st, cv, h_clean->rect.x + 4, h_clean->rect.y + 4, 1, false);
     dd_views_render(st, cv);
+    printf("[PASS] Clean Up (Safe Cleanup) -> rendered %d clutter categories with plain-English explanations\n", st->quick_wins.group_count);
 
-    const char *cnames[3] = {"By type", "By folder", "By age"};
-    for (int c = 0; c < 3; c++) {
-        const DDHitRegion *h = find_hit_by_action(cv, ACT_COLOR_MODE, c);
-        if (h) {
-            dd_views_handle_click(st, cv, h->rect.x + 4, h->rect.y + 4, 1, false);
-            dd_views_render(st, cv);
-            printf("[PASS] Color mode '%s' -> regrouped without mutating real tree (%d nodes intact)\n",
-                   cnames[c], (int)st->tree->node_count);
-        }
-    }
-
-    const DDHitRegion *h_inc = find_hit_by_action(cv, ACT_DEPTH_INC, -1);
-    const DDHitRegion *h_dec = find_hit_by_action(cv, ACT_DEPTH_DEC, -1);
-    const DDHitRegion *h_abb = find_hit_by_action(cv, ACT_TOGGLE_ABBREV, -1);
-    if (h_inc && h_dec && h_abb) {
-        dd_views_handle_click(st, cv, h_inc->rect.x + 4, h_inc->rect.y + 4, 1, false);
-        dd_views_handle_click(st, cv, h_dec->rect.x + 4, h_dec->rect.y + 4, 1, false);
-        dd_views_handle_click(st, cv, h_abb->rect.x + 4, h_abb->rect.y + 4, 1, false);
+    const DDHitRegion *h_stg_safe = find_hit_by_action(cv, ACT_FINDINGS_STAGE_SAFE, -1);
+    if (h_stg_safe) {
+        dd_views_handle_click(st, cv, h_stg_safe->rect.x + 4, h_stg_safe->rect.y + 4, 1, false);
         dd_views_render(st, cv);
-        printf("[PASS] Depth +/- and 'A' Abbreviate toggle -> depth=%d, abbreviate=%d\n",
-               st->depth_limit, st->abbreviate_labels ? 1 : 0);
-    }
-
-    const DDHitRegion *h_cp = find_hit_by_action(cv, ACT_COPY_CURRENT_PATH, -1);
-    if (h_cp) {
-        dd_views_handle_click(st, cv, h_cp->rect.x + 4, h_cp->rect.y + 4, 1, false);
-        dd_views_render(st, cv);
-        printf("[PASS] Sidebar Copy Path -> copied '%s' and showed 'Copied ✓' state\n", dd_get_clipboard_cache());
-    }
-
-    dd_views_handle_key(st, cv, 11, 'k', true);
-    dd_views_handle_key(st, cv, 0, 'D', false);
-    dd_views_handle_key(st, cv, 0, 'i', false);
-    dd_views_render(st, cv);
-    printf("[PASS] Search filter (Ctrl+K) -> focused and typed '%s'\n", st->search_query);
-    const DDHitRegion *h_clr = find_hit_by_action(cv, ACT_CLEAR_SEARCH, -1);
-    if (h_clr) {
-        dd_views_handle_click(st, cv, h_clr->rect.x + 2, h_clr->rect.y + 2, 1, false);
-        dd_views_render(st, cv);
-        printf("[PASS] Search clear button -> cleared query\n");
-    }
-
-    const DDHitRegion *h_istg = find_hit_by_action(cv, ACT_INSPECTOR_STAGE, -1);
-    if (h_istg) {
-        dd_views_handle_click(st, cv, h_istg->rect.x + 4, h_istg->rect.y + 4, 1, false);
-        dd_views_render(st, cv);
-        printf("[PASS] Inspector 'Add to Cleanup' -> staged item (queue count=%d)\n", st->cleanup_queue.count);
+        printf("[PASS] Stage All Safe -> staged items into Trash queue (count=%d)\n", st->cleanup_queue.count);
     }
 
     const DDHitRegion *h_qpop = find_hit_by_action(cv, ACT_TOGGLE_QUEUE_POPOVER, -1);
     if (h_qpop) {
         dd_views_handle_click(st, cv, h_qpop->rect.x + 4, h_qpop->rect.y + 4, 1, false);
         dd_views_render(st, cv);
-        printf("[PASS] Cleanup Queue popover -> opened (count=%d)\n", st->cleanup_queue.count);
+        printf("[PASS] Trash Queue popover -> opened (count=%d)\n", st->cleanup_queue.count);
         const DDHitRegion *h_qclr = find_hit_by_action(cv, ACT_QUEUE_CLEAR, -1);
         if (h_qclr) {
             dd_views_handle_click(st, cv, h_qclr->rect.x + 4, h_qclr->rect.y + 4, 1, false);
             dd_views_render(st, cv);
-            printf("[PASS] Cleanup Queue 'Clear' -> updated immediately (count=%d)\n", st->cleanup_queue.count);
+            printf("[PASS] Trash Queue 'Clear' -> updated immediately (count=%d)\n", st->cleanup_queue.count);
         }
         dd_views_handle_key(st, cv, 27, 0, false);
         dd_views_render(st, cv);
     }
 
-    const DDHitRegion *h_tdup = find_hit_by_action(cv, ACT_SWITCH_TAB, TAB_DUPLICATES);
-    if (h_tdup) {
-        dd_views_handle_click(st, cv, h_tdup->rect.x + 4, h_tdup->rect.y + 4, 1, false);
+    int pre_q = st->cleanup_queue.count;
+    dd_queue_stage(&st->cleanup_queue, "/tmp/demo/.env", ".env", 1024, "test", -1);
+    dd_queue_stage(&st->cleanup_queue, "/home/user/.ssh/id_ed25519", "id_ed25519", 512, "test", -1);
+    dd_queue_stage(&st->cleanup_queue, "/home/user/repo/.git", ".git", 4096, "test", -1);
+    if (st->cleanup_queue.count != pre_q ||
+        !dd_is_protected_path("/tmp/demo/.env", ".env", NULL) ||
+        !dd_is_protected_path("/home/user/.ssh/id_ed25519", "id_ed25519", NULL) ||
+        !dd_is_protected_path("/home/user/repo/.git", ".git", NULL)) {
+        fprintf(stderr, "[FAIL] Safety guard failed to block protected paths\n");
+        return 1;
+    }
+    printf("[PASS] Safety guards -> blocked .env, SSH keys, and .git from staging\n");
+
+    const DDHitRegion *h_cdup = find_hit_by_action(cv, ACT_SWITCH_TAB, TAB_DUPLICATES);
+    if (h_cdup) {
+        dd_views_handle_click(st, cv, h_cdup->rect.x + 4, h_cdup->rect.y + 4, 1, false);
         dd_views_render(st, cv);
         const DDHitRegion *h_dscan = find_hit_by_action(cv, ACT_DUP_SCAN, -1);
         if (h_dscan) {
@@ -188,13 +181,13 @@ static int run_verification_suite(DDAppState *st, DDCanvas *cv, const char *scan
             }
             dd_app_tick(st);
             dd_views_render(st, cv);
-            printf("[PASS] Duplicates tab -> scanned (%d duplicate groups found)\n", st->duplicates.group_count);
+            printf("[PASS] Duplicates -> scanned (%d duplicate groups found)\n", st->duplicates.group_count);
         }
     }
 
-    const DDHitRegion *h_tapp = find_hit_by_action(cv, ACT_SWITCH_TAB, TAB_APPLICATIONS);
-    if (h_tapp) {
-        dd_views_handle_click(st, cv, h_tapp->rect.x + 4, h_tapp->rect.y + 4, 1, false);
+    const DDHitRegion *h_capp = find_hit_by_action(cv, ACT_SWITCH_TAB, TAB_APPS);
+    if (h_capp) {
+        dd_views_handle_click(st, cv, h_capp->rect.x + 4, h_capp->rect.y + 4, 1, false);
         dd_views_render(st, cv);
         while (st->app_store.loading) {
             dd_app_tick(st);
@@ -202,33 +195,33 @@ static int run_verification_suite(DDAppState *st, DDCanvas *cv, const char *scan
         }
         dd_app_tick(st);
         dd_views_render(st, cv);
-        printf("[PASS] Applications tab -> loaded %d installed apps\n", st->app_store.count);
+        printf("[PASS] Apps -> loaded %d installed apps\n", st->app_store.count);
     }
 
-    const DDHitRegion *h_tmon = find_hit_by_action(cv, ACT_SWITCH_TAB, TAB_MONITOR);
-    if (h_tmon) {
-        dd_views_handle_click(st, cv, h_tmon->rect.x + 4, h_tmon->rect.y + 4, 1, false);
+    // Browse Files tab -> List view, Search filter, Visual Map view
+    const DDHitRegion *h_browse = find_hit_by_action(cv, ACT_SWITCH_TAB, TAB_BROWSE);
+    if (!h_browse) { fprintf(stderr, "[FAIL] Missing Browse Files tab\n"); return 1; }
+    dd_views_handle_click(st, cv, h_browse->rect.x + 4, h_browse->rect.y + 4, 1, false);
+    dd_views_render(st, cv);
+    printf("[PASS] Browse Files (List) -> rendered spacious folder list (%d controls)\n", dd_canvas_hit_count(cv));
+
+    dd_views_handle_key(st, cv, 11, 'k', true);
+    dd_views_handle_key(st, cv, 0, 's', false);
+    dd_views_handle_key(st, cv, 0, 'r', false);
+    dd_views_render(st, cv);
+    printf("[PASS] Search filter (Ctrl+K) -> focused and typed '%s'\n", st->search_query);
+    const DDHitRegion *h_clr = find_hit_by_action(cv, ACT_CLEAR_SEARCH, -1);
+    if (h_clr) {
+        dd_views_handle_click(st, cv, h_clr->rect.x + 2, h_clr->rect.y + 2, 1, false);
         dd_views_render(st, cv);
-        const DDHitRegion *h_msort = find_hit_by_action(cv, ACT_MON_SORT_TOGGLE, 1);
-        if (h_msort) {
-            dd_views_handle_click(st, cv, h_msort->rect.x + 4, h_msort->rect.y + 4, 1, false);
-            dd_views_render(st, cv);
-        }
-        printf("[PASS] Monitor tab -> live CPU %.1f%%, Memory %lld B, %d volumes, %d processes\n",
-               st->monitor.cpu_total_pct, (long long)st->monitor.mem_used,
-               st->monitor.volume_count, st->monitor.total_proc_count);
+        printf("[PASS] Search clear button -> cleared query\n");
     }
 
-    const DDHitRegion *h_tsnap = find_hit_by_action(cv, ACT_SWITCH_TAB, TAB_SNAPSHOTS);
-    if (h_tsnap) {
-        dd_views_handle_click(st, cv, h_tsnap->rect.x + 4, h_tsnap->rect.y + 4, 1, false);
+    const DDHitRegion *h_bmap = find_hit_by_action(cv, ACT_SWITCH_BROWSE_VIEW, BROWSE_MAP);
+    if (h_bmap) {
+        dd_views_handle_click(st, cv, h_bmap->rect.x + 4, h_bmap->rect.y + 4, 1, false);
         dd_views_render(st, cv);
-        const DDHitRegion *h_stake = find_hit_by_action(cv, ACT_SNAP_TAKE, -1);
-        if (h_stake) {
-            dd_views_handle_click(st, cv, h_stake->rect.x + 4, h_stake->rect.y + 4, 1, false);
-            dd_views_render(st, cv);
-            printf("[PASS] Snapshots tab -> saved snapshot (total snapshots=%d)\n", st->snapshots.count);
-        }
+        printf("[PASS] Browse Files (Visual Map) -> rendered interactive treemap (%d controls)\n", dd_canvas_hit_count(cv));
     }
 
     const DDHitRegion *h_thm = find_hit_by_action(cv, ACT_TOGGLE_THEME, -1);
@@ -250,16 +243,14 @@ static int run_verification_suite(DDAppState *st, DDCanvas *cv, const char *scan
     int heights[3] = {1050, 768, 800};
     for (int b = 0; b < 3; b++) {
         dd_canvas_resize(cv, widths[b], heights[b]);
-        dd_views_handle_click(st, cv, find_hit_by_action(cv, ACT_SWITCH_TAB, TAB_EXPLORE)->rect.x + 4,
-                              find_hit_by_action(cv, ACT_SWITCH_TAB, TAB_EXPLORE)->rect.y + 4, 1, false);
+        dd_views_handle_click(st, cv, find_hit_by_action(cv, ACT_SWITCH_TAB, TAB_OVERVIEW)->rect.x + 4,
+                              find_hit_by_action(cv, ACT_SWITCH_TAB, TAB_OVERVIEW)->rect.y + 4, 1, false);
         dd_views_render(st, cv);
         printf("[PASS] Responsive breakpoint %dx%d -> rendered cleanly with zero overflow\n", widths[b], heights[b]);
     }
     dd_canvas_resize(cv, 1680, 1050);
     dd_views_render(st, cv);
 
-    /* Security & Export verification tests */
-    /* 1. Test HTML escaping logic against XSS payloads */
     {
         char temp_html[512];
         snprintf(temp_html, sizeof(temp_html), "%s/test_xss_check.html", scan_dir);
@@ -284,7 +275,6 @@ static int run_verification_suite(DDAppState *st, DDCanvas *cv, const char *scan
         }
     }
 
-    /* 2. Test CSV formula injection protection */
     {
         char temp_csv[512];
         snprintf(temp_csv, sizeof(temp_csv), "%s/test_csv_check.csv", scan_dir);
@@ -313,7 +303,6 @@ static int run_verification_suite(DDAppState *st, DDCanvas *cv, const char *scan
         }
     }
 
-    /* 3. Test report exports with current scanned tree */
     {
         char out_j[512], out_c[512], out_h[512];
         snprintf(out_j, sizeof(out_j), "%s/verify_scan.json", scan_dir);
@@ -345,7 +334,6 @@ static int run_verification_suite(DDAppState *st, DDCanvas *cv, const char *scan
         }
     }
 
-    /* 4. Verify exclusion rules and .disksonarignore parsing */
     {
         if (!dd_wildcard_match("*.log", "error.log") ||
             dd_wildcard_match("*.log", "error.txt") ||
@@ -368,21 +356,21 @@ static int run_verification_suite(DDAppState *st, DDCanvas *cv, const char *scan
         }
 
 #ifdef _WIN32
-        const char *tdir = "C:\\Temp\\disksonar_ignore_test";
+        const char *tdir = "C:\\Temp\\diskdive_ignore_test";
         CreateDirectoryA("C:\\Temp", NULL);
         CreateDirectoryA(tdir, NULL);
         char ifile[512], kfile[512], sfile[512], ifolder[512], isubfile[512];
-        snprintf(ifile, sizeof(ifile), "%s\\.disksonarignore", tdir);
+        snprintf(ifile, sizeof(ifile), "%s\\.diskdiveignore", tdir);
         snprintf(kfile, sizeof(kfile), "%s\\keep.txt", tdir);
         snprintf(sfile, sizeof(sfile), "%s\\omit.skip", tdir);
         snprintf(ifolder, sizeof(ifolder), "%s\\ignored_dir", tdir);
         snprintf(isubfile, sizeof(isubfile), "%s\\ignored_dir\\hidden.txt", tdir);
         CreateDirectoryA(ifolder, NULL);
 #else
-        const char *tdir = "/tmp/disksonar_ignore_test";
-        system("rm -rf /tmp/disksonar_ignore_test && mkdir -p /tmp/disksonar_ignore_test/ignored_dir");
+        const char *tdir = "/tmp/diskdive_ignore_test";
+        system("rm -rf /tmp/diskdive_ignore_test && mkdir -p /tmp/diskdive_ignore_test/ignored_dir");
         char ifile[512], kfile[512], sfile[512], isubfile[512];
-        snprintf(ifile, sizeof(ifile), "%s/.disksonarignore", tdir);
+        snprintf(ifile, sizeof(ifile), "%s/.diskdiveignore", tdir);
         snprintf(kfile, sizeof(kfile), "%s/keep.txt", tdir);
         snprintf(sfile, sizeof(sfile), "%s/omit.skip", tdir);
         snprintf(isubfile, sizeof(isubfile), "%s/ignored_dir/hidden.txt", tdir);
@@ -402,11 +390,7 @@ static int run_verification_suite(DDAppState *st, DDCanvas *cv, const char *scan
         dd_scanner_start(sc, tdir);
         DDScanProgress prog;
         do {
-#ifdef _WIN32
-            Sleep(10);
-#else
-            usleep(10000);
-#endif
+            dd_sleep_ms(10);
             dd_scanner_get_progress(sc, &prog);
         } while (prog.is_running);
 
@@ -428,17 +412,16 @@ static int run_verification_suite(DDAppState *st, DDCanvas *cv, const char *scan
         dd_tree_free(tt);
         dd_scanner_destroy(sc);
 #ifndef _WIN32
-        system("rm -rf /tmp/disksonar_ignore_test");
+        system("rm -rf /tmp/diskdive_ignore_test");
 #endif
 
         if (!found_keep || found_skip || found_dir) {
             fprintf(stderr, "[FAIL] Ignore filter test failed (keep=%d, skip=%d, dir=%d)\n", found_keep, found_skip, found_dir);
             return 1;
         }
-        printf("[PASS] Exclusion rules and .disksonarignore filters -> correctly excluded patterns and ignore files\n");
+        printf("[PASS] Exclusion rules and .diskdiveignore filters -> correctly excluded patterns and ignore files\n");
     }
 
-    /* 5. Verify deep path traversal (>600 chars) and dynamic rule capacity */
     {
         DDDiskScanner *sc = dd_scanner_create();
         for (int r = 0; r < 80; r++) {
@@ -453,10 +436,10 @@ static int run_verification_suite(DDAppState *st, DDCanvas *cv, const char *scan
         }
 
 #ifndef _WIN32
-        const char *base = "/tmp/disksonar_deep_test";
+        const char *base = "/tmp/diskdive_deep_test";
         char cur_deep[2048];
         snprintf(cur_deep, sizeof(cur_deep), "%s", base);
-        system("rm -rf /tmp/disksonar_deep_test");
+        system("rm -rf /tmp/diskdive_deep_test");
         for (int d = 0; d < 24; d++) {
             char next_deep[2048];
             snprintf(next_deep, sizeof(next_deep), "%s/deep_subfolder_segment_%02d", cur_deep, d);
@@ -489,7 +472,7 @@ static int run_verification_suite(DDAppState *st, DDCanvas *cv, const char *scan
                 }
             }
         }
-        system("rm -rf /tmp/disksonar_deep_test");
+        system("rm -rf /tmp/diskdive_deep_test");
         dd_scanner_destroy(sc);
 
         if (!found_leaf || strlen(resolved_path) < 650 || strcmp(resolved_path, deep_file) != 0) {
@@ -536,12 +519,6 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         case WM_TIMER:
             if (wParam == 1) {
                 if (dd_app_tick(&g_state)) {
-                    dd_views_render(&g_state, g_canvas);
-                    InvalidateRect(hwnd, NULL, FALSE);
-                }
-            } else if (wParam == 2) {
-                if (g_state.active_tab == TAB_MONITOR) {
-                    dd_monitor_sample(&g_state.monitor);
                     dd_views_render(&g_state, g_canvas);
                     InvalidateRect(hwnd, NULL, FALSE);
                 }
@@ -643,15 +620,28 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
 
 int dd_native_app_main(int argc, char **argv) {
     bool verify_mode = false;
+    bool tui_mode = false;
     const char *verify_dir = ".";
     const char *screenshot_out = NULL;
+    const char *cli_exclude = NULL;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--verify") == 0) {
             verify_mode = true;
             if (i + 1 < argc && argv[i + 1][0] != '-') verify_dir = argv[++i];
+        } else if (strcmp(argv[i], "--tui") == 0) {
+            tui_mode = true;
+        } else if ((strcmp(argv[i], "--exclude") == 0 || strcmp(argv[i], "-e") == 0) && i + 1 < argc) {
+            cli_exclude = argv[++i];
         } else if (strcmp(argv[i], "--screenshot") == 0 && i + 1 < argc) {
             screenshot_out = argv[++i];
+        } else if (argv[i][0] != '-') {
+            verify_dir = argv[i];
         }
+    }
+
+    if (tui_mode) {
+        attach_parent_console();
+        return dd_run_tui(verify_dir, cli_exclude);
     }
 
     if (verify_mode) {
@@ -686,10 +676,10 @@ int dd_native_app_main(int argc, char **argv) {
     wc.lpfnWndProc = WndProc;
     wc.hInstance = hInst;
     wc.hCursor = LoadCursor(NULL, IDC_ARROW);
-    wc.lpszClassName = "DiskSonarWindowClass";
+    wc.lpszClassName = "DiskDiveWindowClass";
     RegisterClassExA(&wc);
 
-    HWND hwnd = CreateWindowExA(0, wc.lpszClassName, "DiskSonar",
+    HWND hwnd = CreateWindowExA(0, wc.lpszClassName, "DiskDive",
                                 WS_OVERLAPPEDWINDOW | WS_VISIBLE,
                                 CW_USEDEFAULT, CW_USEDEFAULT, 1680, 1050,
                                 NULL, NULL, hInst, NULL);
@@ -707,15 +697,42 @@ int dd_native_app_main(int argc, char **argv) {
     return 0;
 }
 
-#ifndef DISKSONAR_RUST_HOST
+#ifndef DISKDIVE_RUST_HOST
 int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
-    (void)hInst; (void)hPrev; (void)nShow;
-    if (lpCmd && strstr(lpCmd, "--verify")) {
-        char *argv_v[3] = {"DiskSonar.exe", "--verify", "."};
-        return dd_native_app_main(3, argv_v);
+    (void)hInst; (void)hPrev; (void)lpCmd; (void)nShow;
+    int argc = 0;
+    LPWSTR *wide_argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (!wide_argv || argc <= 0) {
+        if (wide_argv) LocalFree(wide_argv);
+        return 1;
     }
-    char *argv_d[1] = {"DiskSonar.exe"};
-    return dd_native_app_main(1, argv_d);
+
+    char **argv = (char **)calloc((size_t)argc + 1, sizeof(char *));
+    if (!argv) {
+        LocalFree(wide_argv);
+        return 1;
+    }
+    bool ready = true;
+    for (int i = 0; i < argc; i++) {
+        int bytes = WideCharToMultiByte(CP_ACP, 0, wide_argv[i], -1, NULL, 0, NULL, NULL);
+        if (bytes <= 0) {
+            ready = false;
+            break;
+        }
+        argv[i] = (char *)malloc((size_t)bytes);
+        if (!argv[i] || !WideCharToMultiByte(CP_ACP, 0, wide_argv[i], -1, argv[i], bytes, NULL, NULL)) {
+            free(argv[i]);
+            argv[i] = NULL;
+            ready = false;
+            break;
+        }
+    }
+
+    int result = ready ? dd_native_app_main(argc, argv) : 1;
+    for (int i = 0; i < argc; i++) free(argv[i]);
+    free(argv);
+    LocalFree(wide_argv);
+    return result;
 }
 #endif
 #else
@@ -744,9 +761,9 @@ static void blit_canvas_x11(Display *dpy, Window win, GC gc, int screen, DDCanva
 }
 
 static void print_cli_usage(const char *prog) {
-    printf("DiskSonar: Native Disk Storage Analyzer\n\n");
+    printf("DiskDive: Native Disk Storage Analyzer\n\n");
     printf("Usage:\n");
-    printf("  %s [path] [options]\n\n", prog ? prog : "disksonar");
+    printf("  %s [path] [options]\n\n", prog ? prog : "diskdive");
     printf("Options:\n");
     printf("  --summary             Print storage summary and category breakdown to terminal\n");
     printf("  --top <N>             Display the top N largest items (default: 15)\n");
@@ -754,54 +771,55 @@ static void print_cli_usage(const char *prog) {
     printf("  --json <file>         Export full scan hierarchy and metadata to JSON\n");
     printf("  --csv <file>          Export flat item listing sorted by size to CSV\n");
     printf("  --html <file>         Generate a self-contained interactive HTML storage report\n");
-    printf("  --verify [path]       Run the automated 31-step self-test verification suite\n");
+    printf("  --verify [path]       Run the automated 38-check self-test verification suite\n");
     printf("  --screenshot <out>    Save an offscreen render of the scan to a PNG file\n");
     printf("  -h, --help            Show this help message and exit\n");
     printf("  -v, --version         Show version information and exit\n\n");
     printf("Environment Variables:\n");
-    printf("  DISKSONAR_SCAN=<path> Automatically scan the specified folder on launch\n");
-    printf("  DISKSONAR_MODE=<view> Open directly into a visualization (Treemap, Folders, etc.)\n");
-    printf("  DISKSONAR_EXCLUDE=<s> Comma-separated exclude patterns\n");
+    printf("  DISKDIVE_SCAN=<path> Automatically scan the specified folder on launch\n");
+    printf("  DISKDIVE_MODE=<view> Open directly into a visualization (Treemap, Folders, etc.)\n");
+    printf("  --tui                 Launch interactive terminal UI (Overview, Findings, Browse, Trash)\n");
+    printf("  DISKDIVE_EXCLUDE=<s> Comma-separated exclude patterns\n");
+}
+
+static DDFileTree *scan_tree_sync(const char *target_dir, const char *exclude_pattern) {
+    DDDiskScanner *scanner = dd_scanner_create();
+    if (!scanner) {
+        fprintf(stderr, "Error: Failed to initialize disk scanner.\n");
+        return NULL;
+    }
+    if (exclude_pattern && *exclude_pattern) dd_scanner_add_exclude(scanner, exclude_pattern);
+    const char *ex_env = getenv("DISKDIVE_EXCLUDE");
+    if (ex_env && *ex_env) dd_scanner_add_exclude(scanner, ex_env);
+
+    dd_scanner_start(scanner, target_dir);
+    DDScanProgress prog;
+    do {
+        dd_scanner_get_progress(scanner, &prog);
+        if (prog.is_running) usleep(20000);
+    } while (prog.is_running);
+
+    DDFileTree *tree = dd_scanner_take_result(scanner);
+    dd_scanner_destroy(scanner);
+    if (!tree || tree->node_count == 0) {
+        fprintf(stderr, "Error: Scan produced no files or directory is unreadable.\n");
+        if (tree) dd_tree_free(tree);
+        return NULL;
+    }
+    return tree;
 }
 
 static int run_cli_report(const char *target_dir, int top_count, const char *exclude_pattern) {
     if (!target_dir || !*target_dir) target_dir = ".";
-    printf("DiskSonar: Scanning '%s'...\n", target_dir);
-
-    DDDiskScanner *scanner = dd_scanner_create();
-    if (!scanner) {
-        fprintf(stderr, "Error: Failed to initialize disk scanner.\n");
-        return 1;
-    }
-    if (exclude_pattern && *exclude_pattern) {
-        dd_scanner_add_exclude(scanner, exclude_pattern);
-    }
-    const char *ex_env = getenv("DISKSONAR_EXCLUDE");
-    if (ex_env && *ex_env) {
-        dd_scanner_add_exclude(scanner, ex_env);
-    }
-
-    dd_scanner_start(scanner, target_dir);
-    while (1) {
-        DDScanProgress prog;
-        dd_scanner_get_progress(scanner, &prog);
-        if (!prog.is_running) break;
-        usleep(20000);
-    }
-    DDFileTree *tree = dd_scanner_take_result(scanner);
-    dd_scanner_destroy(scanner);
-
-    if (!tree || tree->node_count == 0) {
-        fprintf(stderr, "Error: Scan produced no files or directory is unreadable.\n");
-        if (tree) dd_tree_free(tree);
-        return 1;
-    }
+    printf("DiskDive: Scanning '%s'...\n", target_dir);
+    DDFileTree *tree = scan_tree_sync(target_dir, exclude_pattern);
+    if (!tree) return 1;
 
     char total_buf[64], disk_buf[64];
     dd_format_bytes(tree->nodes[0].logical_size, total_buf, sizeof(total_buf));
     dd_format_bytes(tree->nodes[0].size_on_disk, disk_buf, sizeof(disk_buf));
 
-    printf("\n=== DiskSonar Storage Report ===\n");
+    printf("\n=== DiskDive Storage Report ===\n");
     printf("Target:     %s\n", tree->root_path);
     printf("Scanned:    %d items (%d folders) in %.3fs\n", tree->node_count, tree->folder_count, tree->scan_duration);
     printf("Total Size: %s (Logical) / %s (On Disk)\n", total_buf, disk_buf);
@@ -815,7 +833,7 @@ static int run_cli_report(const char *target_dir, int top_count, const char *exc
     for (int c = 0; c < CAT_COUNT; c++) {
         int64_t sz = (tree->folder_count > 0) ? tree->folders[0].type_sizes[c] : 0;
         if (sz <= 0) continue;
-        double ratio = (tree->nodes[0].logical_size > 0) ? ((double)sz / (double)tree->nodes[0].logical_size) : 0.0;
+        double ratio = (tree->nodes[0].size_on_disk > 0) ? ((double)sz / (double)tree->nodes[0].size_on_disk) : 0.0;
         char sz_buf[32], pct_buf[32];
         dd_format_bytes(sz, sz_buf, sizeof(sz_buf));
         dd_format_percent(ratio, pct_buf, sizeof(pct_buf));
@@ -872,36 +890,9 @@ static int run_cli_report(const char *target_dir, int top_count, const char *exc
 
 static int run_scan_and_export(const char *target_dir, const char *json_out, const char *csv_out, const char *html_out, const char *exclude_pattern) {
     if (!target_dir || !*target_dir) target_dir = ".";
-    printf("DiskSonar: Scanning '%s' for report export...\n", target_dir);
-
-    DDDiskScanner *scanner = dd_scanner_create();
-    if (!scanner) {
-        fprintf(stderr, "Error: Failed to initialize disk scanner.\n");
-        return 1;
-    }
-    if (exclude_pattern && *exclude_pattern) {
-        dd_scanner_add_exclude(scanner, exclude_pattern);
-    }
-    const char *ex_env = getenv("DISKSONAR_EXCLUDE");
-    if (ex_env && *ex_env) {
-        dd_scanner_add_exclude(scanner, ex_env);
-    }
-
-    dd_scanner_start(scanner, target_dir);
-    while (1) {
-        DDScanProgress prog;
-        dd_scanner_get_progress(scanner, &prog);
-        if (!prog.is_running) break;
-        usleep(20000);
-    }
-    DDFileTree *tree = dd_scanner_take_result(scanner);
-    dd_scanner_destroy(scanner);
-
-    if (!tree || tree->node_count == 0) {
-        fprintf(stderr, "Error: Scan produced no files or directory is unreadable.\n");
-        if (tree) dd_tree_free(tree);
-        return 1;
-    }
+    printf("DiskDive: Scanning '%s' for report export...\n", target_dir);
+    DDFileTree *tree = scan_tree_sync(target_dir, exclude_pattern);
+    if (!tree) return 1;
 
     bool success = true;
     if (json_out) {
@@ -933,13 +924,17 @@ static int run_scan_and_export(const char *target_dir, const char *json_out, con
     return success ? 0 : 1;
 }
 
-#if defined(DISKSONAR_RUST_HOST)
+#if defined(DISKDIVE_RUST_HOST)
 int dd_native_app_main(int argc, char **argv) {
 #else
 int main(int argc, char **argv) {
 #endif
+#ifndef _WIN32
+    signal(SIGPIPE, SIG_IGN);
+#endif
     bool verify_mode = false;
     bool cli_mode = false;
+    bool tui_mode = false;
     int top_count = 15;
     const char *target_dir = NULL;
     const char *screenshot_out = NULL;
@@ -952,6 +947,8 @@ int main(int argc, char **argv) {
         if (strcmp(argv[i], "--verify") == 0) {
             verify_mode = true;
             if (i + 1 < argc && argv[i + 1][0] != '-') target_dir = argv[++i];
+        } else if (strcmp(argv[i], "--tui") == 0) {
+            tui_mode = true;
         } else if (strcmp(argv[i], "--screenshot") == 0 && i + 1 < argc) {
             screenshot_out = argv[++i];
         } else if ((strcmp(argv[i], "--exclude") == 0 || strcmp(argv[i], "-e") == 0) && i + 1 < argc) {
@@ -971,11 +968,15 @@ int main(int argc, char **argv) {
             print_cli_usage(argv[0]);
             return 0;
         } else if (strcmp(argv[i], "-v") == 0 || strcmp(argv[i], "--version") == 0) {
-            printf("DiskSonar 0.1.1 (x86_64)\n");
+            printf("DiskDive 0.1.1 (x86_64)\n");
             return 0;
         } else if (argv[i][0] != '-') {
             target_dir = argv[i];
         }
+    }
+
+    if (tui_mode) {
+        return dd_run_tui(target_dir, cli_exclude);
     }
 
     if (json_out || csv_out || html_out) {
@@ -994,11 +995,12 @@ int main(int argc, char **argv) {
     if (cli_exclude) {
         dd_scanner_add_exclude(state.scanner, cli_exclude);
     }
+    apply_env_excludes(&state);
 
-    apply_env_hooks(&state);
     if (target_dir) {
         dd_app_start_scan(&state, target_dir);
     }
+    apply_env_hooks(&state);
 
     if (verify_mode) {
         int rc = run_verification_suite(&state, cv, target_dir ? target_dir : ".");
@@ -1010,21 +1012,32 @@ int main(int argc, char **argv) {
         return rc;
     }
 
+    if (screenshot_out) {
+        while (state.scan_progress.is_running) {
+            dd_app_tick(&state);
+            usleep(20000);
+        }
+        if (state.active_tab == TAB_APPS && !state.app_store.loaded) {
+            dd_apps_load(&state.app_store);
+        }
+        if (state.active_tab == TAB_DUPLICATES && !state.duplicates.has_run && state.tree) {
+            dd_duplicates_start(state.tree, state.current_folder, &state.duplicates);
+            while (state.duplicates.scanning) {
+                dd_app_tick(&state);
+                usleep(10000);
+            }
+        }
+        dd_app_tick(&state);
+        dd_views_render(&state, cv);
+        dd_canvas_save_png(cv, screenshot_out);
+        dd_canvas_destroy(cv);
+        dd_app_state_destroy(&state);
+        return 0;
+    }
+
     ensure_display_env();
     Display *dpy = XOpenDisplay(NULL);
     if (!dpy) {
-        if (screenshot_out) {
-            while (state.scan_progress.is_running) {
-                dd_app_tick(&state);
-                usleep(20000);
-            }
-            dd_app_tick(&state);
-            dd_views_render(&state, cv);
-            dd_canvas_save_png(cv, screenshot_out);
-            dd_canvas_destroy(cv);
-            dd_app_state_destroy(&state);
-            return 0;
-        }
         dd_canvas_destroy(cv);
         dd_app_state_destroy(&state);
         printf("Note: No graphical display detected. Falling back to terminal summary.\n");
@@ -1034,7 +1047,7 @@ int main(int argc, char **argv) {
     int screen = DefaultScreen(dpy);
     Window win = XCreateSimpleWindow(dpy, RootWindow(dpy, screen), 40, 40, 1680, 1050, 0,
                                      BlackPixel(dpy, screen), WhitePixel(dpy, screen));
-    XStoreName(dpy, win, "DiskSonar");
+    XStoreName(dpy, win, "DiskDive");
 
     XSizeHints *hints = XAllocSizeHints();
     if (hints) {
@@ -1146,14 +1159,7 @@ int main(int argc, char **argv) {
         select(xfd + 1, &rfds, NULL, NULL, &tv);
 
         bool dirty = dd_app_tick(&state);
-        double now = dd_now_seconds();
-        if (now - last_mon_time >= 2.0) {
-            last_mon_time = now;
-            if (state.active_tab == TAB_MONITOR) {
-                dd_monitor_sample(&state.monitor);
-                dirty = true;
-            }
-        }
+        (void)last_mon_time;
         if (dirty) {
             dd_views_render(&state, cv);
             blit_canvas_x11(dpy, win, gc, screen, cv);

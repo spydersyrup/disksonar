@@ -1,6 +1,6 @@
 # Building and Testing
 
-DiskSonar is implemented in C11 and Rust (stable). It requires no external GUI frameworks or heavy runtime engines.
+DiskDive is implemented in C11 and Rust (stable). It requires no external GUI frameworks or heavy runtime engines.
 
 ---
 
@@ -39,16 +39,16 @@ sudo pacman -S gcc make libx11 mingw-w64-gcc
 All primary build tasks are coordinated via the top-level `Makefile`:
 
 ```bash
-# Build native Linux binary (dist/disksonar)
+# Build native Linux binary (dist/diskdive)
 make linux
 
-# Build native Windows 64-bit executable (dist/DiskSonar.exe)
+# Build native Windows 64-bit executable (dist/DiskDive.exe)
 make windows
 
 # Build both Linux and Windows binaries
 make all
 
-# Build native Debian package (dist/disksonar_<version>_amd64.deb)
+# Build native Debian package (dist/diskdive_<version>_amd64.deb)
 make deb
 
 # Build Windows setup installer via Inno Setup
@@ -68,10 +68,10 @@ make clean
 
 ## Self-Test Suite & Command Flags
 
-DiskSonar contains a built-in automated test suite that validates every view, layout breakpoint, export format, and security sanitizer without requiring user interaction.
+DiskDive contains a built-in automated test suite that validates every view, layout breakpoint, export format, and security sanitizer without requiring user interaction.
 
 ```bash
-./dist/disksonar --verify .
+./dist/diskdive --verify .
 ```
 
 ### Command Line Flags

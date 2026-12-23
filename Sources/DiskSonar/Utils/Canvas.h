@@ -43,7 +43,8 @@ typedef enum {
     ICON_CACHE,
     ICON_VM,
     ICON_PLUS,
-    ICON_EYE
+    ICON_EYE,
+    ICON_SONAR
 } DDIconType;
 
 typedef struct {
@@ -84,6 +85,8 @@ void dd_canvas_pop_clip(DDCanvas *cv);
 
 void dd_canvas_fill_rect(DDCanvas *cv, DDRect r, DDColor col);
 void dd_canvas_round_rect(DDCanvas *cv, DDRect r, double radius, DDColor fill, DDColor stroke, double stroke_w);
+void dd_canvas_round_rect_grad(DDCanvas *cv, DDRect r, double radius, DDColor top_fill, DDColor bot_fill, DDColor stroke, double stroke_w);
+void dd_canvas_shadow(DDCanvas *cv, DDRect r, double radius, double spread, double offset_y, double alpha);
 void dd_canvas_folder_card(DDCanvas *cv, DDRect r, DDColor fill, DDColor stroke, bool hovered);
 void dd_canvas_line(DDCanvas *cv, double x1, double y1, double x2, double y2, DDColor col, double width);
 void dd_canvas_bezier(DDCanvas *cv, double x1, double y1, double cx1, double cy1, double cx2, double cy2, double x2, double y2, DDColor col, double width);
@@ -97,6 +100,7 @@ void dd_canvas_text_clipped(DDCanvas *cv, DDRect box, const char *text, double s
 double dd_canvas_measure_text(DDCanvas *cv, const char *text, double size, bool bold, bool mono);
 
 void dd_canvas_draw_icon(DDCanvas *cv, DDIconType icon, double x, double y, double size, DDColor col);
+bool dd_canvas_draw_image_file(DDCanvas *cv, const char *path, double x, double y, double w, double h);
 
 void dd_canvas_clear_hits(DDCanvas *cv);
 int dd_canvas_register_hit(DDCanvas *cv, int action, int param_int, int param_int2, const char *param_str, const char *label, DDRect rect, bool focusable);

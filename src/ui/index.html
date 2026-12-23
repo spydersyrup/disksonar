@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DiskDive</title>
+<link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+<div class="win-controls">
+  <button class="win-btn" title="Minimize" aria-label="Minimize" onclick="doAction('win_min')">
+    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="6" y1="12" x2="18" y2="12"/></svg>
+  </button>
+  <button class="win-btn" title="Maximize" aria-label="Maximize" onclick="doAction('win_max')">
+    <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+  </button>
+  <button class="win-btn close" title="Close" aria-label="Close" onclick="doAction('win_close')">
+    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+  </button>
+</div>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none">
+          <rect x="3" y="3" width="10.2" height="18" rx="2.2" fill="#F4F4F6"/>
+          <rect x="15" y="3" width="6" height="10" rx="1.8" fill="#9A9AA3"/>
+          <rect x="15" y="14.8" width="6" height="6.2" rx="1.8" fill="#5C5C66"/>
+        </svg>
+      </div>
+      <div class="brand-name">DiskDive</div>
+    </div>
+
+    <nav class="nav-group">
+      <button class="nav-item active" data-tab="overview" title="Overview (1)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>
+        <span>Overview</span>
+      </button>
+      <button class="nav-item" data-tab="browse" title="Files (2)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        <span>Files</span>
+      </button>
+      <button class="nav-item" data-tab="cleanup" title="Cleanup (3)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+        <span>Cleanup</span>
+        <span class="nav-meta num" id="nav-safe-badge" style="display:none"></span>
+      </button>
+      <button class="nav-item" data-tab="duplicates" title="Duplicates (4)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5"/></svg>
+        <span>Duplicates</span>
+      </button>
+      <button class="nav-item" data-tab="apps" title="Apps (5)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>
+        <span>Apps</span>
+      </button>
+    </nav>
+
+    <div class="section-label">Places</div>
+    <div class="loc-list" id="loc-list"></div>
+
+    <div class="sidebar-footer">
+      <div class="drive-meter">
+        <div class="drive-ring">
+          <svg viewBox="0 0 38 38">
+            <circle cx="19" cy="19" r="15.5" fill="none" stroke="var(--track)" stroke-width="3.5"/>
+            <circle id="vol-arc" cx="19" cy="19" r="15.5" fill="none" stroke="var(--accent)" stroke-width="3.5"
+                    stroke-linecap="round" stroke-dasharray="97.4" stroke-dashoffset="97.4"/>
+          </svg>
+          <span class="drive-ring-pct num" id="vol-pct">0%</span>
+        </div>
+        <div class="drive-info">
+          <div class="drive-title" id="vol-name">System Volume</div>
+          <div class="drive-sub num" id="vol-sub">Calculating...</div>
+        </div>
+      </div>
+      <div class="footer-actions">
+        <button class="btn" style="flex:1" onclick="doAction('scan_pick')">Choose Folder</button>
+        <button class="btn btn-icon" title="Keyboard Shortcuts (?)" aria-label="Keyboard Shortcuts" onclick="openShortcutsModal()">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.4 9.2a2.6 2.6 0 1 1 3.7 2.4c-.9.4-1.1 1-1.1 1.9"/><circle cx="12" cy="17" r="0.6" fill="currentColor" stroke="none"/></svg>
+        </button>
+        <button class="btn btn-icon" id="theme-btn" title="Switch Theme (Ctrl+D)" aria-label="Switch Theme" onclick="toggleTheme()"></button>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main" id="main-area"></main>
+</div>
+
+<div class="trash-bar" id="trash-bar">
+  <div>
+    <div class="trash-bar-title num" id="tb-title">0 items</div>
+    <div class="trash-bar-sub">Staged to move to system Trash</div>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center">
+    <button class="btn btn-sm" onclick="openReviewModal()">Review</button>
+    <button class="btn btn-sm btn-ghost" onclick="doAction('clear_queue')">Clear</button>
+    <button class="btn btn-sm btn-danger" onclick="openConfirmModal()">Move to Trash</button>
+  </div>
+</div>
+
+<div class="toast" id="toast">
+  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="var(--emerald)" stroke-width="2.5"><path d="M20 6L9 17l-5-5"/></svg>
+  <span id="toast-msg" style="font-size:12.5px;font-weight:600"></span>
+  <button class="btn btn-sm btn-ghost" onclick="hideToast()">Dismiss</button>
+</div>
+
+<div class="backdrop" id="confirm-backdrop" onclick="if(event.target===this)closeModals()">
+  <div class="modal">
+    <h3 id="confirm-title">Move selected items to Trash?</h3>
+    <p>Selected files and folders will be moved safely to your system Trash where you can restore them anytime.</p>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModals()">Cancel</button>
+      <button class="btn btn-danger" onclick="commitTrash()">Move to Trash</button>
+    </div>
+  </div>
+</div>
+
+<div class="backdrop" id="review-backdrop" onclick="if(event.target===this)closeModals()">
+  <div class="modal" style="width:560px">
+    <h3>Selected for Trash</h3>
+    <p id="review-sub"></p>
+    <div id="review-list" class="review-scroll"></div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModals()">Close</button>
+      <button class="btn btn-danger" onclick="closeModals();openConfirmModal()">Move to Trash</button>
+    </div>
+  </div>
+</div>
+
+<div class="backdrop" id="shortcuts-backdrop" onclick="if(event.target===this)closeModals()">
+  <div class="modal" style="width:400px">
+    <h3>Keyboard Shortcuts</h3>
+    <p>Navigate and manage storage without leaving the keyboard.</p>
+    <div class="shortcut-list">
+      <div class="shortcut-row"><span>Switch views</span><span class="kbd-group"><kbd>1</kbd>–<kbd>5</kbd></span></div>
+      <div class="shortcut-row"><span>Filter files or apps</span><span class="kbd-group"><kbd>/</kbd> or <kbd>Ctrl+F</kbd></span></div>
+      <div class="shortcut-row"><span>Go up a folder</span><span class="kbd-group"><kbd>Backspace</kbd></span></div>
+      <div class="shortcut-row"><span>Show / hide dotfiles</span><span class="kbd-group"><kbd>H</kbd></span></div>
+      <div class="shortcut-row"><span>Toggle Ring / Map</span><span class="kbd-group"><kbd>M</kbd></span></div>
+      <div class="shortcut-row"><span>Rescan root folder</span><span class="kbd-group"><kbd>Ctrl+R</kbd></span></div>
+      <div class="shortcut-row"><span>Switch Dark / Light</span><span class="kbd-group"><kbd>Ctrl+D</kbd></span></div>
+      <div class="shortcut-row"><span>Close dialog / clear filter</span><span class="kbd-group"><kbd>Esc</kbd></span></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" onclick="closeModals()">Done</button>
+    </div>
+  </div>
+</div>
+
+<div class="ctx-menu" id="ctx-menu" role="menu"></div>
+
+<script src="/icons.js"></script>
+<script src="/views.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

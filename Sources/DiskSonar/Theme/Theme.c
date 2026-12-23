@@ -42,93 +42,79 @@ void dd_theme_init(DDTheme *t, bool is_dark) {
     t->is_dark = is_dark;
 
     if (!is_dark) {
-        /* Industrial Precision - Daylight Slate */
-        t->background     = dd_color_hex(0xFAFAFA, 1.0); /* Zinc 50 canvas */
-        t->panel          = dd_color_hex(0xF4F4F5, 1.0); /* Zinc 100 structural frame */
-        t->card           = dd_color_hex(0xFFFFFF, 1.0); /* Pure card surface */
-        t->border         = dd_color_hex(0xE4E4E7, 1.0); /* Zinc 200 hairline border */
-        t->control_border = dd_color_hex(0xD4D4D8, 1.0); /* Zinc 300 interactive border */
-        t->divider        = dd_color_hex(0xE4E4E7, 1.0); /* Zinc 200 divider */
-        t->chip           = dd_color_hex(0xF4F4F5, 1.0); /* Zinc 100 chip */
-        t->track          = dd_color_hex(0xE4E4E7, 1.0); /* Zinc 200 track */
-        t->text           = dd_color_hex(0x18181B, 1.0); /* Zinc 900 high-contrast ink */
-        t->text_secondary = dd_color_hex(0x52525B, 1.0); /* Zinc 600 metadata */
-        t->text_tertiary  = dd_color_hex(0x71717A, 1.0); /* Zinc 500 captions */
-        t->ink            = dd_color_hex(0xD97706, 1.0); /* Industrial Amber 600 accent */
-        t->on_ink         = dd_color_hex(0xFFFFFF, 1.0); /* High contrast on accent */
-        t->used           = dd_color_hex(0xDC2626, 1.0); /* Signal Red 600 */
-        t->used_text      = dd_color_hex(0xB91C1C, 1.0);
-        t->free_col       = dd_color_hex(0x059669, 1.0); /* Functional Emerald 600 */
-        t->free_text      = dd_color_hex(0x047857, 1.0);
-        t->focus_ring     = dd_color_hex(0xD97706, 1.0);
+        t->background     = dd_color_hex(0xF4F5F7, 1.0); // Crisp modern cool-neutral canvas & rail
+        t->panel          = dd_color_hex(0xFAFBFD, 1.0); // Elevated soft chrome
+        t->card           = dd_color_hex(0xFFFFFF, 1.0); // Pure white floating cards
+        t->border         = dd_color_hex(0xE6E8EE, 1.0); // Whisper-thin hairline
+        t->control_border = dd_color_hex(0xDCE0E8, 1.0);
+        t->divider        = dd_color_hex(0xECEEF2, 1.0);
+        t->chip           = dd_color_hex(0xECEEF3, 1.0); // Modern soft tonal button surface
+        t->track          = dd_color_hex(0xE6E8EF, 1.0);
+        t->text           = dd_color_hex(0x0F172A, 1.0); // Crisp ink
+        t->text_secondary = dd_color_hex(0x475569, 1.0);
+        t->text_tertiary  = dd_color_hex(0x8892A4, 1.0);
+        t->ink            = dd_color_hex(0x111827, 1.0); // Deep charcoal primary CTA
+        t->on_ink         = dd_color_hex(0xFFFFFF, 1.0);
+        t->used           = dd_color_hex(0xEF4444, 1.0);
+        t->used_text      = dd_color_hex(0xDC2626, 1.0);
+        t->free_col       = dd_color_hex(0x10B981, 1.0); // Fresh emerald
+        t->free_text      = dd_color_hex(0x059669, 1.0);
+        t->focus_ring     = dd_color_hex(0x2563EB, 1.0); // Crisp modern cobalt
     } else {
-        /* Industrial Precision - Dark Graphite Pro */
-        t->background     = dd_color_hex(0x18181B, 1.0); /* Zinc 900 base canvas */
-        t->panel          = dd_color_hex(0x121215, 1.0); /* Deep graphite frame */
-        t->card           = dd_color_hex(0x202024, 1.0); /* Clean elevated surface */
-        t->border         = dd_color_hex(0x2E2E33, 1.0); /* Hairline 1px border */
-        t->control_border = dd_color_hex(0x3F3F46, 1.0); /* Zinc 700 interactive border */
-        t->divider        = dd_color_hex(0x27272A, 1.0); /* Zinc 800 divider */
-        t->chip           = dd_color_hex(0x27272A, 1.0); /* Zinc 800 chip */
-        t->track          = dd_color_hex(0x27272A, 1.0); /* Zinc 800 meter track */
-        t->text           = dd_color_hex(0xF4F4F5, 1.0); /* Zinc 100 crisp text */
-        t->text_secondary = dd_color_hex(0xA1A1AA, 1.0); /* Zinc 400 secondary */
-        t->text_tertiary  = dd_color_hex(0x71717A, 1.0); /* Zinc 500 tertiary */
-        t->ink            = dd_color_hex(0xF59E0B, 1.0); /* Industrial Amber 500 accent */
-        t->on_ink         = dd_color_hex(0x18181B, 1.0); /* High contrast on accent */
-        t->used           = dd_color_hex(0xEF4444, 1.0); /* Signal Red 500 */
-        t->used_text      = dd_color_hex(0xF87171, 1.0);
-        t->free_col       = dd_color_hex(0x10B981, 1.0); /* Functional Emerald 500 */
+        t->background     = dd_color_hex(0x0B0D11, 1.0); // Deep obsidian canvas
+        t->panel          = dd_color_hex(0x111318, 1.0);
+        t->card           = dd_color_hex(0x161920, 1.0); // Elevated carbon card
+        t->border         = dd_color_hex(0x232732, 1.0);
+        t->control_border = dd_color_hex(0x2C3140, 1.0);
+        t->divider        = dd_color_hex(0x1E222C, 1.0);
+        t->chip           = dd_color_hex(0x20242F, 1.0); // Soft tonal button surface
+        t->track          = dd_color_hex(0x222633, 1.0);
+        t->text           = dd_color_hex(0xF8FAFC, 1.0);
+        t->text_secondary = dd_color_hex(0x94A3B8, 1.0);
+        t->text_tertiary  = dd_color_hex(0x64748B, 1.0);
+        t->ink            = dd_color_hex(0xF8FAFC, 1.0);
+        t->on_ink         = dd_color_hex(0x0B0D11, 1.0);
+        t->used           = dd_color_hex(0xF43F5E, 1.0);
+        t->used_text      = dd_color_hex(0xFB7185, 1.0);
+        t->free_col       = dd_color_hex(0x34D399, 1.0);
         t->free_text      = dd_color_hex(0x34D399, 1.0);
-        t->focus_ring     = dd_color_hex(0xF59E0B, 1.0);
+        t->focus_ring     = dd_color_hex(0x3B82F6, 1.0); // Luminous cobalt
     }
 
     if (!is_dark) {
-        t->pastel_text_primary   = dd_color_hex(0x18181B, 1.0);
-        t->pastel_text_secondary = dd_color_hex(0x52525B, 1.0);
-
-        /* Soft architectural slate folder families */
-        t->folder_families[0] = dd_color_hex(0xF1F5F9, 1.0);
-        t->folder_families[1] = dd_color_hex(0xE2E8F0, 1.0);
-        t->folder_families[2] = dd_color_hex(0xEDF2F7, 1.0);
-        t->folder_families[3] = dd_color_hex(0xE8EEF5, 1.0);
-        t->folder_families[4] = dd_color_hex(0xEEF2F6, 1.0);
-        t->folder_families[5] = dd_color_hex(0xE5E7EB, 1.0);
-        t->folder_families[6] = dd_color_hex(0xF3F4F6, 1.0);
-        t->folder_families[7] = dd_color_hex(0xE2E8F0, 1.0);
+        t->pastel_text_primary   = dd_color_hex(0xFFFFFF, 1.0);
+        t->pastel_text_secondary = dd_color_hex(0xF1F5F9, 1.0);
     } else {
-        t->pastel_text_primary   = dd_color_hex(0xF4F4F5, 1.0);
-        t->pastel_text_secondary = dd_color_hex(0xA1A1AA, 1.0);
-
-        /* Tonal graphite folder families */
-        t->folder_families[0] = dd_color_hex(0x27272A, 1.0);
-        t->folder_families[1] = dd_color_hex(0x2E2E33, 1.0);
-        t->folder_families[2] = dd_color_hex(0x323238, 1.0);
-        t->folder_families[3] = dd_color_hex(0x2A2A30, 1.0);
-        t->folder_families[4] = dd_color_hex(0x28282E, 1.0);
-        t->folder_families[5] = dd_color_hex(0x26262B, 1.0);
-        t->folder_families[6] = dd_color_hex(0x242429, 1.0);
-        t->folder_families[7] = dd_color_hex(0x222227, 1.0);
+        t->pastel_text_primary   = dd_color_hex(0xFFFFFF, 1.0);
+        t->pastel_text_secondary = dd_color_hex(0xE2E8F0, 1.0);
     }
 
-    /* Architectural technical category spectrum (subdued, cohesive, zero candy neon) */
-    t->categories[CAT_VIDEO]     = dd_color_hex(0x4B6584, 1.0); /* Video: Steel Slate */
-    t->categories[CAT_AUDIO]     = dd_color_hex(0x575FCF, 1.0); /* Audio: Muted Indigo */
-    t->categories[CAT_IMAGE]     = dd_color_hex(0x9E6B55, 1.0); /* Images: Warm Copper */
-    t->categories[CAT_DOCUMENT]  = dd_color_hex(0x9B783E, 1.0); /* Documents: Muted Ochre */
-    t->categories[CAT_DEVELOPER] = dd_color_hex(0x3B7A7A, 1.0); /* Developer / Code: Technical Teal */
-    t->categories[CAT_ARCHIVE]   = dd_color_hex(0x7C6A59, 1.0); /* Archives: Raw Umber */
-    t->categories[CAT_APPS]      = dd_color_hex(0xD97706, 1.0); /* Apps: Amber Industrial */
-    t->categories[CAT_SYSTEM]    = dd_color_hex(0x596275, 1.0); /* System: Iron Gray */
-    t->categories[CAT_OTHER]     = dd_color_hex(0x4A4E5A, 1.0); /* Other: Deep Charcoal */
+    // Modern luminous categorical palette
+    t->folder_families[0] = dd_color_hex(0x3B82F6, 1.0); // Cobalt
+    t->folder_families[1] = dd_color_hex(0x10B981, 1.0); // Emerald
+    t->folder_families[2] = dd_color_hex(0x8B5CF6, 1.0); // Violet
+    t->folder_families[3] = dd_color_hex(0xF59E0B, 1.0); // Amber
+    t->folder_families[4] = dd_color_hex(0xF43F5E, 1.0); // Coral
+    t->folder_families[5] = dd_color_hex(0x0EA5E9, 1.0); // Sky
+    t->folder_families[6] = dd_color_hex(0x6366F1, 1.0); // Indigo
+    t->folder_families[7] = dd_color_hex(0x14B8A6, 1.0); // Teal
 
-    /* Monochromatic thermal age steps */
-    t->age_buckets[0] = dd_color_hex(0x3B7A7A, 1.0); /* < 7d: Recent teal */
-    t->age_buckets[1] = dd_color_hex(0x4B6584, 1.0); /* 7-30d: Active steel */
-    t->age_buckets[2] = dd_color_hex(0x64748B, 1.0); /* 1-3m: Settled slate */
-    t->age_buckets[3] = dd_color_hex(0x475569, 1.0); /* 3-12m: Cool slate */
-    t->age_buckets[4] = dd_color_hex(0x334155, 1.0); /* 1-2y: Cold slate */
-    t->age_buckets[5] = dd_color_hex(0x1E293B, 1.0); /* > 2y: Dormant dark slate */
+    t->categories[CAT_VIDEO]     = dd_color_hex(0x6366F1, 1.0); // Indigo
+    t->categories[CAT_AUDIO]     = dd_color_hex(0xEC4899, 1.0); // Rose
+    t->categories[CAT_IMAGE]     = dd_color_hex(0xF43F5E, 1.0); // Coral
+    t->categories[CAT_DOCUMENT]  = dd_color_hex(0xF59E0B, 1.0); // Amber
+    t->categories[CAT_DEVELOPER] = dd_color_hex(0x10B981, 1.0); // Emerald
+    t->categories[CAT_ARCHIVE]   = dd_color_hex(0x0EA5E9, 1.0); // Sky
+    t->categories[CAT_APPS]      = dd_color_hex(0x8B5CF6, 1.0); // Violet
+    t->categories[CAT_SYSTEM]    = dd_color_hex(0x64748B, 1.0); // Slate
+    t->categories[CAT_OTHER]     = dd_color_hex(0x3B82F6, 1.0); // Cobalt
+
+    t->age_buckets[0] = dd_color_hex(0x10B981, 1.0);
+    t->age_buckets[1] = dd_color_hex(0x06B6D4, 1.0);
+    t->age_buckets[2] = dd_color_hex(0x3B82F6, 1.0);
+    t->age_buckets[3] = dd_color_hex(0x6366F1, 1.0);
+    t->age_buckets[4] = dd_color_hex(0x8B5CF6, 1.0);
+    t->age_buckets[5] = dd_color_hex(0xEC4899, 1.0);
 }
 
 static void get_settings_path(char *buf, size_t cap) {
@@ -137,32 +123,31 @@ static void get_settings_path(char *buf, size_t cap) {
     snprintf(buf, cap, "%s/settings.conf", dir);
 }
 
-static bool detect_system_dark_mode(void) {
+static bool detect_system_light_mode(void) {
 #ifdef _WIN32
     HKEY hKey;
     if (RegOpenKeyExA(HKEY_CURRENT_USER,
         "Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
         0, KEY_READ, &hKey) == ERROR_SUCCESS) {
-        DWORD val = 1, sz = sizeof(val);
+        DWORD val = 0, sz = sizeof(val);
         if (RegQueryValueExA(hKey, "AppsUseLightTheme", NULL, NULL, (LPBYTE)&val, &sz) == ERROR_SUCCESS) {
             RegCloseKey(hKey);
-            return val == 0;
+            return val != 0;
         }
         RegCloseKey(hKey);
     }
     return false;
 #else
     const char *gtk_theme = getenv("GTK_THEME");
-    if (gtk_theme && strstr(gtk_theme, "dark")) return true;
-    const char *color_scheme = getenv("ADW_DEBUG_COLOR_SCHEME");
-    if (color_scheme && strstr(color_scheme, "dark")) return true;
+    if (gtk_theme && (strstr(gtk_theme, ":light") || strstr(gtk_theme, "-light"))) return true;
     return false;
 #endif
 }
 
 void dd_settings_load(DDSettings *s) {
     memset(s, 0, sizeof(*s));
-    s->is_dark = true; /* Default to Dark Graphite Pro */
+    s->is_dark = false; // Clean Warm Light default
+    (void)detect_system_light_mode;
     s->has_theme_pref = false;
 
     char path[512];
@@ -181,7 +166,7 @@ void dd_settings_load(DDSettings *s) {
             s->is_dark = (strcmp(line + 6, "dark") == 0);
         } else if (strncmp(line, "recent=", 7) == 0 && s->recent_count < 5) {
             const char *p = line + 7;
-            if (*p) {
+            if (*p && strcmp(p, ".") != 0) {
                 snprintf(s->recent_paths[s->recent_count], sizeof(s->recent_paths[0]), "%s", p);
                 s->recent_count++;
             }

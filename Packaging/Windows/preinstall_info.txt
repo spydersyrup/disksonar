@@ -1,10 +1,10 @@
 ======================================================================
-  DiskSonar 0.1.1 - Native Disk Storage Analyzer
+  DiskDive 0.1.1 - Native Disk Storage Analyzer
 ======================================================================
 
-Welcome to DiskSonar Setup.
+Welcome to DiskDive Setup.
 
-DiskSonar is an ultra-fast, multi-threaded storage space visualizer
+DiskDive is an ultra-fast, multi-threaded storage space visualizer
 and cleanup tool built in Rust and C. It scans directory trees,
 computes folder usage, identifies large duplicate files, and provides
 interactive views including Treemaps, Sunburst diagrams, Flame graphs,
@@ -26,13 +26,13 @@ PERMISSIONS AND PRIVILEGES
    - When scanning full system drives (e.g. C:\), certain directories
      (such as System Volume Information, Windows system directories,
      and other user profiles) are protected by Windows NTFS permissions.
-   - Running DiskSonar as Administrator allows complete access to these
+   - Running DiskDive as Administrator allows complete access to these
      protected areas to account for every byte on your system.
-   - You can choose to configure DiskSonar to launch with Administrator
+   - You can choose to configure DiskDive to launch with Administrator
      privileges by default in the Tasks step of this wizard.
 
 3. Security and Privacy:
-   - 100% Offline: DiskSonar never connects to the internet or sends
+   - 100% Offline: DiskDive never connects to the internet or sends
      telemetry. All metadata, scanning, and duplicate hashing occur
      locally on your machine.
    - Read-Only Scanning: The scanning engine only reads file sizes and
@@ -44,8 +44,8 @@ SYSTEM INTEGRATION
 ----------------------------------------------------------------------
 
 - Explorer Context Menu: Quickly scan any folder or drive by
-  right-clicking it in Windows Explorer and choosing "Scan with DiskSonar".
-- Command Line: You can run DiskSonar directly from Command Prompt or
+  right-clicking it in Windows Explorer and choosing "Scan with DiskDive".
+- Command Line: You can run DiskDive directly from Command Prompt or
   PowerShell by enabling the PATH integration option.
 
 For source code, issue reporting, and documentation, visit:

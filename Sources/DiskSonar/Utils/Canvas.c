@@ -11,6 +11,7 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#include <shellapi.h>
 #else
 #include <dlfcn.h>
 #endif
@@ -18,6 +19,7 @@
 #ifndef _WIN32
 typedef struct _cairo cairo_t;
 typedef struct _cairo_surface cairo_surface_t;
+typedef struct _cairo_pattern cairo_pattern_t;
 typedef struct {
     double x_bearing;
     double y_bearing;
@@ -30,6 +32,7 @@ typedef struct {
 typedef cairo_surface_t *(*fn_cairo_image_surface_create_for_data)(unsigned char *, int, int, int, int);
 typedef void (*fn_cairo_surface_destroy)(cairo_surface_t *);
 typedef void (*fn_cairo_surface_flush)(cairo_surface_t *);
+typedef void (*fn_cairo_surface_mark_dirty)(cairo_surface_t *);
 typedef int (*fn_cairo_surface_write_to_png)(cairo_surface_t *, const char *);
 typedef cairo_t *(*fn_cairo_create)(cairo_surface_t *);
 typedef void (*fn_cairo_destroy)(cairo_t *);
@@ -49,7 +52,13 @@ typedef void (*fn_cairo_fill)(cairo_t *);
 typedef void (*fn_cairo_fill_preserve)(cairo_t *);
 typedef void (*fn_cairo_stroke)(cairo_t *);
 typedef void (*fn_cairo_set_line_width)(cairo_t *, double);
+typedef void (*fn_cairo_set_line_cap)(cairo_t *, int);
+typedef void (*fn_cairo_set_line_join)(cairo_t *, int);
 typedef void (*fn_cairo_set_source_rgba)(cairo_t *, double, double, double, double);
+typedef void (*fn_cairo_set_source)(cairo_t *, cairo_pattern_t *);
+typedef cairo_pattern_t *(*fn_cairo_pattern_create_linear)(double, double, double, double);
+typedef void (*fn_cairo_pattern_add_color_stop_rgba)(cairo_pattern_t *, double, double, double, double, double);
+typedef void (*fn_cairo_pattern_destroy)(cairo_pattern_t *);
 typedef void (*fn_cairo_select_font_face)(cairo_t *, const char *, int, int);
 typedef void (*fn_cairo_set_font_size)(cairo_t *, double);
 typedef void (*fn_cairo_show_text)(cairo_t *, const char *);
@@ -60,6 +69,7 @@ static struct {
     fn_cairo_image_surface_create_for_data image_surface_create_for_data;
     fn_cairo_surface_destroy surface_destroy;
     fn_cairo_surface_flush surface_flush;
+    fn_cairo_surface_mark_dirty surface_mark_dirty;
     fn_cairo_surface_write_to_png surface_write_to_png;
     fn_cairo_create create;
     fn_cairo_destroy destroy;
@@ -79,7 +89,13 @@ static struct {
     fn_cairo_fill_preserve fill_preserve;
     fn_cairo_stroke stroke;
     fn_cairo_set_line_width set_line_width;
+    fn_cairo_set_line_cap set_line_cap;
+    fn_cairo_set_line_join set_line_join;
     fn_cairo_set_source_rgba set_source_rgba;
+    fn_cairo_set_source set_source;
+    fn_cairo_pattern_create_linear pattern_create_linear;
+    fn_cairo_pattern_add_color_stop_rgba pattern_add_color_stop_rgba;
+    fn_cairo_pattern_destroy pattern_destroy;
     fn_cairo_select_font_face select_font_face;
     fn_cairo_set_font_size set_font_size;
     fn_cairo_show_text show_text;
@@ -93,6 +109,7 @@ static bool init_cairo_lib(void) {
     *(void **)(&C.image_surface_create_for_data) = dlsym(C.handle, "cairo_image_surface_create_for_data");
     *(void **)(&C.surface_destroy) = dlsym(C.handle, "cairo_surface_destroy");
     *(void **)(&C.surface_flush) = dlsym(C.handle, "cairo_surface_flush");
+    *(void **)(&C.surface_mark_dirty) = dlsym(C.handle, "cairo_surface_mark_dirty");
     *(void **)(&C.surface_write_to_png) = dlsym(C.handle, "cairo_surface_write_to_png");
     *(void **)(&C.create) = dlsym(C.handle, "cairo_create");
     *(void **)(&C.destroy) = dlsym(C.handle, "cairo_destroy");
@@ -112,12 +129,53 @@ static bool init_cairo_lib(void) {
     *(void **)(&C.fill_preserve) = dlsym(C.handle, "cairo_fill_preserve");
     *(void **)(&C.stroke) = dlsym(C.handle, "cairo_stroke");
     *(void **)(&C.set_line_width) = dlsym(C.handle, "cairo_set_line_width");
+    *(void **)(&C.set_line_cap) = dlsym(C.handle, "cairo_set_line_cap");
+    *(void **)(&C.set_line_join) = dlsym(C.handle, "cairo_set_line_join");
     *(void **)(&C.set_source_rgba) = dlsym(C.handle, "cairo_set_source_rgba");
+    *(void **)(&C.set_source) = dlsym(C.handle, "cairo_set_source");
+    *(void **)(&C.pattern_create_linear) = dlsym(C.handle, "cairo_pattern_create_linear");
+    *(void **)(&C.pattern_add_color_stop_rgba) = dlsym(C.handle, "cairo_pattern_add_color_stop_rgba");
+    *(void **)(&C.pattern_destroy) = dlsym(C.handle, "cairo_pattern_destroy");
     *(void **)(&C.select_font_face) = dlsym(C.handle, "cairo_select_font_face");
     *(void **)(&C.set_font_size) = dlsym(C.handle, "cairo_set_font_size");
     *(void **)(&C.show_text) = dlsym(C.handle, "cairo_show_text");
     *(void **)(&C.text_extents) = dlsym(C.handle, "cairo_text_extents");
     return C.create != NULL;
+}
+
+typedef void *(*fn_gdk_pixbuf_new_from_file_at_scale)(const char *, int, int, int, void **);
+typedef int (*fn_gdk_pixbuf_get_width)(void *);
+typedef int (*fn_gdk_pixbuf_get_height)(void *);
+typedef int (*fn_gdk_pixbuf_get_rowstride)(void *);
+typedef int (*fn_gdk_pixbuf_get_n_channels)(void *);
+typedef const unsigned char *(*fn_gdk_pixbuf_get_pixels)(void *);
+typedef void (*fn_g_object_unref)(void *);
+
+static struct {
+    bool tried;
+    void *handle;
+    fn_gdk_pixbuf_new_from_file_at_scale new_from_file_at_scale;
+    fn_gdk_pixbuf_get_width get_width;
+    fn_gdk_pixbuf_get_height get_height;
+    fn_gdk_pixbuf_get_rowstride get_rowstride;
+    fn_gdk_pixbuf_get_n_channels get_n_channels;
+    fn_gdk_pixbuf_get_pixels get_pixels;
+    fn_g_object_unref unref;
+} GDK;
+
+static bool init_gdk_pixbuf(void) {
+    if (GDK.tried) return GDK.new_from_file_at_scale != NULL;
+    GDK.tried = true;
+    GDK.handle = dlopen("libgdk_pixbuf-2.0.so.0", RTLD_LAZY);
+    if (!GDK.handle) return false;
+    *(void **)(&GDK.new_from_file_at_scale) = dlsym(GDK.handle, "gdk_pixbuf_new_from_file_at_scale");
+    *(void **)(&GDK.get_width) = dlsym(GDK.handle, "gdk_pixbuf_get_width");
+    *(void **)(&GDK.get_height) = dlsym(GDK.handle, "gdk_pixbuf_get_height");
+    *(void **)(&GDK.get_rowstride) = dlsym(GDK.handle, "gdk_pixbuf_get_rowstride");
+    *(void **)(&GDK.get_n_channels) = dlsym(GDK.handle, "gdk_pixbuf_get_n_channels");
+    *(void **)(&GDK.get_pixels) = dlsym(GDK.handle, "gdk_pixbuf_get_pixels");
+    *(void **)(&GDK.unref) = dlsym(GDK.handle, "g_object_unref");
+    return GDK.new_from_file_at_scale != NULL && GDK.get_pixels != NULL;
 }
 #endif
 
@@ -176,6 +234,10 @@ static void alloc_surface(DDCanvas *cv, int w, int h) {
     if (init_cairo_lib() && cv->pixels) {
         cv->surface = C.image_surface_create_for_data((unsigned char *)cv->pixels, 0, w, h, w * 4);
         cv->cr = C.create(cv->surface);
+        if (cv->cr) {
+            if (C.set_line_cap) C.set_line_cap(cv->cr, 1);
+            if (C.set_line_join) C.set_line_join(cv->cr, 1);
+        }
     }
 #endif
 }
@@ -352,30 +414,71 @@ void dd_canvas_round_rect(DDCanvas *cv, DDRect r, double radius, DDColor fill, D
 #endif
 }
 
+void dd_canvas_round_rect_grad(DDCanvas *cv, DDRect r, double radius, DDColor top_fill, DDColor bot_fill, DDColor stroke, double stroke_w) {
+    if (!cv || r.w <= 0 || r.h <= 0) return;
+#ifdef _WIN32
+    dd_canvas_round_rect(cv, r, radius, top_fill, stroke, stroke_w);
+#else
+    if (!cv->cr) return;
+    if (!C.pattern_create_linear || !C.set_source) {
+        dd_canvas_round_rect(cv, r, radius, top_fill, stroke, stroke_w);
+        return;
+    }
+    C.new_path(cv->cr);
+    cairo_rounded_path(cv->cr, r, radius);
+    if (top_fill.a > 0.0 || bot_fill.a > 0.0) {
+        cairo_pattern_t *pat = C.pattern_create_linear(r.x, r.y, r.x, r.y + r.h);
+        if (pat) {
+            C.pattern_add_color_stop_rgba(pat, 0.0, top_fill.r, top_fill.g, top_fill.b, top_fill.a);
+            C.pattern_add_color_stop_rgba(pat, 1.0, bot_fill.r, bot_fill.g, bot_fill.b, bot_fill.a);
+            C.set_source(cv->cr, pat);
+            if (stroke.a > 0.0 && stroke_w > 0.0) C.fill_preserve(cv->cr);
+            else C.fill(cv->cr);
+            C.pattern_destroy(pat);
+        }
+    }
+    if (stroke.a > 0.0 && stroke_w > 0.0) {
+        C.set_source_rgba(cv->cr, stroke.r, stroke.g, stroke.b, stroke.a);
+        C.set_line_width(cv->cr, stroke_w);
+        C.stroke(cv->cr);
+    }
+#endif
+}
+
+void dd_canvas_shadow(DDCanvas *cv, DDRect r, double radius, double spread, double offset_y, double alpha) {
+    if (!cv || r.w <= 0 || r.h <= 0 || alpha <= 0.0) return;
+    for (int i = 3; i >= 1; i--) {
+        double t = (double)i / 3.0;
+        double pad = spread * t;
+        DDRect sr = {r.x - pad * 0.5, r.y + offset_y * t - pad * 0.25, r.w + pad, r.h + pad};
+        double a = (alpha / 3.0) * (1.2 - t * 0.35);
+        dd_canvas_round_rect(cv, sr, radius + pad * 0.5, dd_color_hex(0x000000, a), dd_color_hex(0, 0), 0.0);
+    }
+}
+
 void dd_canvas_folder_card(DDCanvas *cv, DDRect r, DDColor fill, DDColor stroke, bool hovered) {
     if (!cv || r.w <= 10 || r.h <= 10) return;
     DDRect dr = r;
     if (hovered) {
         dr.y -= 2.0;
-        DDRect sh = {r.x + 2, r.y + 4, r.w, r.h - 2};
-        dd_canvas_round_rect(cv, sh, 4.0, dd_color_hex(0x000000, 0.18), dd_color_hex(0, 0), 0);
+        dd_canvas_shadow(cv, dr, 6.0, 8.0, 4.0, 0.28);
     }
 #ifdef _WIN32
     DDRect tab = {dr.x, dr.y, dr.w * 0.38, 12.0};
     DDRect body = {dr.x, dr.y + 8.0, dr.w, dr.h - 8.0};
-    dd_canvas_round_rect(cv, tab, 4.0, fill, stroke, 1.0);
-    dd_canvas_round_rect(cv, body, 4.0, fill, stroke, 1.0);
+    dd_canvas_round_rect(cv, tab, 6.0, fill, stroke, 1.0);
+    dd_canvas_round_rect(cv, body, 6.0, fill, stroke, 1.0);
 #else
     if (!cv->cr) return;
     double tab_w = dr.w * 0.36;
     if (tab_w > 96.0) tab_w = 96.0;
-    double tab_h = 9.0;
-    double rad = 4.0;
+    double tab_h = 8.0;
+    double rad = 6.0;
 
     C.new_path(cv->cr);
     C.move_to(cv->cr, dr.x + rad, dr.y);
-    C.line_to(cv->cr, dr.x + tab_w - 4.0, dr.y);
-    C.line_to(cv->cr, dr.x + tab_w + 4.0, dr.y + tab_h);
+    C.line_to(cv->cr, dr.x + tab_w - 5.0, dr.y);
+    C.line_to(cv->cr, dr.x + tab_w + 5.0, dr.y + tab_h);
     C.line_to(cv->cr, dr.x + dr.w - rad, dr.y + tab_h);
     C.arc(cv->cr, dr.x + dr.w - rad, dr.y + tab_h + rad, rad, -M_PI * 0.5, 0);
     C.arc(cv->cr, dr.x + dr.w - rad, dr.y + dr.h - rad, rad, 0, M_PI * 0.5);
@@ -383,8 +486,24 @@ void dd_canvas_folder_card(DDCanvas *cv, DDRect r, DDColor fill, DDColor stroke,
     C.arc(cv->cr, dr.x + rad, dr.y + rad, rad, M_PI, M_PI * 1.5);
     C.close_path(cv->cr);
 
-    C.set_source_rgba(cv->cr, fill.r, fill.g, fill.b, fill.a);
-    C.fill_preserve(cv->cr);
+    if (C.pattern_create_linear && C.set_source) {
+        DDColor top_c = dd_color_shade(fill, 0.08);
+        DDColor bot_c = dd_color_shade(fill, -0.06);
+        cairo_pattern_t *pat = C.pattern_create_linear(dr.x, dr.y, dr.x, dr.y + dr.h);
+        if (pat) {
+            C.pattern_add_color_stop_rgba(pat, 0.0, top_c.r, top_c.g, top_c.b, fill.a);
+            C.pattern_add_color_stop_rgba(pat, 1.0, bot_c.r, bot_c.g, bot_c.b, fill.a);
+            C.set_source(cv->cr, pat);
+            C.fill_preserve(cv->cr);
+            C.pattern_destroy(pat);
+        } else {
+            C.set_source_rgba(cv->cr, fill.r, fill.g, fill.b, fill.a);
+            C.fill_preserve(cv->cr);
+        }
+    } else {
+        C.set_source_rgba(cv->cr, fill.r, fill.g, fill.b, fill.a);
+        C.fill_preserve(cv->cr);
+    }
     C.set_source_rgba(cv->cr, stroke.r, stroke.g, stroke.b, stroke.a);
     C.set_line_width(cv->cr, hovered ? 1.5 : 1.0);
     C.stroke(cv->cr);
@@ -402,6 +521,8 @@ void dd_canvas_line(DDCanvas *cv, double x1, double y1, double x2, double y2, DD
     }
 #else
     if (!cv->cr) return;
+    if (C.set_line_cap) C.set_line_cap(cv->cr, 1);
+    if (C.set_line_join) C.set_line_join(cv->cr, 1);
     C.new_path(cv->cr);
     C.move_to(cv->cr, x1, y1);
     C.line_to(cv->cr, x2, y2);
@@ -425,6 +546,8 @@ void dd_canvas_bezier(DDCanvas *cv, double x1, double y1, double cx1, double cy1
     }
 #else
     if (!cv->cr) return;
+    if (C.set_line_cap) C.set_line_cap(cv->cr, 1);
+    if (C.set_line_join) C.set_line_join(cv->cr, 1);
     C.new_path(cv->cr);
     C.move_to(cv->cr, x1, y1);
     C.curve_to(cv->cr, cx1, cy1, cx2, cy2, x2, y2);
@@ -499,11 +622,17 @@ void dd_canvas_arc_ring(DDCanvas *cv, double cx, double cy, double r_inner, doub
 #endif
 }
 
+static bool use_code_font_face(const char *text, bool mono_hint) {
+    if (!mono_hint || !text) return false;
+    return (strncmp(text, "SHA-256", 7) == 0);
+}
+
 double dd_canvas_measure_text(DDCanvas *cv, const char *text, double size, bool bold, bool mono) {
     if (!text || !*text) return 0.0;
+    bool is_code = use_code_font_face(text, mono);
 #ifndef _WIN32
     if (cv && cv->cr) {
-        C.select_font_face(cv->cr, mono ? "monospace" : "sans-serif", 0, bold ? 1 : 0);
+        C.select_font_face(cv->cr, is_code ? "Fira Code" : "Adwaita Sans", 0, bold ? 1 : 0);
         C.set_font_size(cv->cr, size);
         cairo_text_extents_t ext;
         memset(&ext, 0, sizeof(ext));
@@ -511,15 +640,16 @@ double dd_canvas_measure_text(DDCanvas *cv, const char *text, double size, bool 
         return ext.x_advance > ext.width ? ext.x_advance : ext.width;
     }
 #endif
-    return (double)strlen(text) * size * (mono ? 0.60 : 0.54);
+    return (double)strlen(text) * size * (is_code ? 0.60 : 0.54);
 }
 
 void dd_canvas_text(DDCanvas *cv, double x, double y, const char *text, double size, bool bold, bool mono, DDColor col) {
     if (!cv || !text || !*text || col.a <= 0.0) return;
+    bool is_code = use_code_font_face(text, mono);
 #ifdef _WIN32
     HFONT hf = CreateFontA(-(int)size, 0, 0, 0, bold ? FW_BOLD : FW_NORMAL, FALSE, FALSE, FALSE,
                            DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                           CLEARTYPE_QUALITY, DEFAULT_PITCH, mono ? "Consolas" : "Segoe UI");
+                           CLEARTYPE_QUALITY, DEFAULT_PITCH, is_code ? "Consolas" : "Segoe UI");
     HFONT old = (HFONT)SelectObject(cv->hdc, hf);
     SetTextColor(cv->hdc, RGB((int)(col.r * 255), (int)(col.g * 255), (int)(col.b * 255)));
     TextOutA(cv->hdc, (int)x, (int)(y - size), text, (int)strlen(text));
@@ -527,7 +657,7 @@ void dd_canvas_text(DDCanvas *cv, double x, double y, const char *text, double s
     DeleteObject(hf);
 #else
     if (!cv->cr) return;
-    C.select_font_face(cv->cr, mono ? "monospace" : "sans-serif", 0, bold ? 1 : 0);
+    C.select_font_face(cv->cr, is_code ? "Fira Code" : "Adwaita Sans", 0, bold ? 1 : 0);
     C.set_font_size(cv->cr, size);
     C.set_source_rgba(cv->cr, col.r, col.g, col.b, col.a);
     C.move_to(cv->cr, x, y);
@@ -559,9 +689,15 @@ void dd_canvas_text_clipped(DDCanvas *cv, DDRect box, const char *text, double s
     snprintf(buf, sizeof(buf), "%s", text);
     size_t len = strlen(buf);
     while (len > 1) {
-        buf[--len] = '\0';
+        len--;
+        while (len > 0 && ((unsigned char)buf[len] & 0xC0) == 0x80) len--;
+        buf[len] = '\0';
         char ell[264];
-        snprintf(ell, sizeof(ell), "%s..", buf);
+#ifdef _WIN32
+        snprintf(ell, sizeof(ell), "%s...", buf);
+#else
+        snprintf(ell, sizeof(ell), "%s\xe2\x80\xa6", buf);
+#endif
         if (dd_canvas_measure_text(cv, ell, size, bold, mono) <= box.w) {
             dd_canvas_text(cv, box.x, box.y + (box.h + size * 0.72) * 0.5, ell, size, bold, mono, col);
             return;
@@ -569,96 +705,480 @@ void dd_canvas_text_clipped(DDCanvas *cv, DDRect box, const char *text, double s
     }
 }
 
+#ifndef _WIN32
+static void stroke_poly3(cairo_t *cr, double x1, double y1, double x2, double y2, double x3, double y3, DDColor col, double w) {
+    if (C.set_line_cap) C.set_line_cap(cr, 1);
+    if (C.set_line_join) C.set_line_join(cr, 1);
+    C.new_path(cr);
+    C.move_to(cr, x1, y1);
+    C.line_to(cr, x2, y2);
+    C.line_to(cr, x3, y3);
+    C.set_source_rgba(cr, col.r, col.g, col.b, col.a);
+    C.set_line_width(cr, w);
+    C.stroke(cr);
+}
+#endif
+
 void dd_canvas_draw_icon(DDCanvas *cv, DDIconType icon, double x, double y, double s, DDColor col) {
     if (!cv) return;
     double cx = x + s * 0.5, cy = y + s * 0.5;
+#ifndef _WIN32
+    if (cv->cr) {
+        if (C.set_line_cap) C.set_line_cap(cv->cr, 1);
+        if (C.set_line_join) C.set_line_join(cv->cr, 1);
+    }
+#endif
     switch (icon) {
         case ICON_FOLDER: {
-            DDRect tab = {x + 1, y + 2, s * 0.42, 3.5};
-            DDRect body = {x + 1, y + 4.5, s - 2, s - 6.5};
-            dd_canvas_round_rect(cv, tab, 1.5, col, dd_color_hex(0,0), 0);
+            DDRect tab = {x + 1.0, y + 2.0, s * 0.44, 4.0};
+            DDRect body = {x + 1.0, y + 4.5, s - 2.0, s - 6.5};
+            DDColor tab_col = {col.r, col.g, col.b, col.a * 0.75};
+            dd_canvas_round_rect(cv, tab, 2.0, tab_col, dd_color_hex(0,0), 0);
             dd_canvas_round_rect(cv, body, 2.5, col, dd_color_hex(0,0), 0);
             break;
         }
         case ICON_SEARCH: {
-            dd_canvas_circle(cv, x + s * 0.42, y + s * 0.42, s * 0.28, dd_color_hex(0,0), col, 1.8);
-            dd_canvas_line(cv, x + s * 0.62, y + s * 0.62, x + s * 0.86, y + s * 0.86, col, 2.0);
+            dd_canvas_circle(cv, x + s * 0.43, y + s * 0.43, s * 0.27, dd_color_hex(0,0), col, 1.7);
+            dd_canvas_line(cv, x + s * 0.63, y + s * 0.63, x + s * 0.85, y + s * 0.85, col, 1.9);
             break;
         }
         case ICON_TRASH: {
-            dd_canvas_line(cv, x + 3, y + 4, x + s - 3, y + 4, col, 1.8);
-            dd_canvas_round_rect(cv, (DDRect){x + 4, y + 5, s - 8, s - 7}, 2.0, dd_color_hex(0,0), col, 1.6);
-            dd_canvas_line(cv, cx - 2, y + 2, cx + 2, y + 2, col, 1.8);
+            dd_canvas_line(cv, x + s * 0.18, y + s * 0.26, x + s * 0.82, y + s * 0.26, col, 1.6);
+            dd_canvas_line(cv, x + s * 0.38, y + s * 0.15, x + s * 0.62, y + s * 0.15, col, 1.6);
+            dd_canvas_round_rect(cv, (DDRect){x + s * 0.25, y + s * 0.28, s * 0.50, s * 0.56}, 2.0, dd_color_hex(0,0), col, 1.5);
+            dd_canvas_line(cv, x + s * 0.42, y + s * 0.42, x + s * 0.42, y + s * 0.68, col, 1.3);
+            dd_canvas_line(cv, x + s * 0.58, y + s * 0.42, x + s * 0.58, y + s * 0.68, col, 1.3);
             break;
         }
         case ICON_SUN: {
-            dd_canvas_circle(cv, cx, cy, s * 0.24, col, dd_color_hex(0,0), 0);
+            dd_canvas_circle(cv, cx, cy, s * 0.22, col, dd_color_hex(0,0), 0);
             for (int i = 0; i < 8; i++) {
                 double a = i * M_PI * 0.25;
-                dd_canvas_line(cv, cx + cos(a)*s*0.32, cy + sin(a)*s*0.32, cx + cos(a)*s*0.46, cy + sin(a)*s*0.46, col, 1.6);
+                dd_canvas_line(cv, cx + cos(a)*s*0.32, cy + sin(a)*s*0.32, cx + cos(a)*s*0.44, cy + sin(a)*s*0.44, col, 1.6);
             }
             break;
         }
         case ICON_MOON: {
-            dd_canvas_circle(cv, cx, cy, s * 0.34, dd_color_hex(0,0), col, 1.8);
-            dd_canvas_line(cv, cx - 2, cy - s * 0.22, cx - 2, cy + s * 0.22, col, 1.8);
+#ifndef _WIN32
+            if (cv->cr) {
+                C.new_path(cv->cr);
+                C.arc(cv->cr, cx + s * 0.02, cy, s * 0.34, 0.35 * M_PI, 1.65 * M_PI);
+                C.arc_negative(cv->cr, cx + s * 0.22, cy - s * 0.08, s * 0.28, 1.48 * M_PI, 0.52 * M_PI);
+                C.close_path(cv->cr);
+                C.set_source_rgba(cv->cr, col.r, col.g, col.b, col.a);
+                C.fill(cv->cr);
+                break;
+            }
+#endif
+            dd_canvas_circle(cv, cx, cy, s * 0.32, dd_color_hex(0,0), col, 1.7);
             break;
         }
         case ICON_SIDEBAR_RIGHT: {
-            dd_canvas_round_rect(cv, (DDRect){x + 2, y + 2.5, s - 4, s - 5}, 2.5, dd_color_hex(0,0), col, 1.6);
-            dd_canvas_line(cv, x + s * 0.66, y + 3, x + s * 0.66, y + s - 3, col, 1.6);
+            dd_canvas_round_rect(cv, (DDRect){x + 2.0, y + 2.5, s - 4.0, s - 5.0}, 2.5, dd_color_hex(0,0), col, 1.5);
+            dd_canvas_line(cv, x + s * 0.64, y + 3.0, x + s * 0.64, y + s - 3.0, col, 1.5);
             break;
         }
         case ICON_LOCK: {
-            dd_canvas_round_rect(cv, (DDRect){x + 3, y + s * 0.45, s - 6, s * 0.45}, 2.0, col, dd_color_hex(0,0), 0);
-            dd_canvas_circle(cv, cx, y + s * 0.40, s * 0.22, dd_color_hex(0,0), col, 1.8);
+            dd_canvas_round_rect(cv, (DDRect){x + s * 0.22, y + s * 0.45, s * 0.56, s * 0.42}, 2.0, col, dd_color_hex(0,0), 0);
+            dd_canvas_circle(cv, cx, y + s * 0.40, s * 0.19, dd_color_hex(0,0), col, 1.6);
             break;
         }
         case ICON_CHEVRON_LEFT: {
-            dd_canvas_line(cv, x + s * 0.65, y + s * 0.22, x + s * 0.32, cy, col, 2.0);
-            dd_canvas_line(cv, x + s * 0.32, cy, x + s * 0.65, y + s * 0.78, col, 2.0);
+#ifndef _WIN32
+            if (cv->cr) {
+                stroke_poly3(cv->cr, x + s * 0.62, y + s * 0.24, x + s * 0.34, cy, x + s * 0.62, y + s * 0.76, col, 1.8);
+                break;
+            }
+#endif
+            dd_canvas_line(cv, x + s * 0.62, y + s * 0.24, x + s * 0.34, cy, col, 1.8);
+            dd_canvas_line(cv, x + s * 0.34, cy, x + s * 0.62, y + s * 0.76, col, 1.8);
             break;
         }
         case ICON_CHEVRON_RIGHT: {
-            dd_canvas_line(cv, x + s * 0.35, y + s * 0.22, x + s * 0.68, cy, col, 2.0);
-            dd_canvas_line(cv, x + s * 0.68, cy, x + s * 0.35, y + s * 0.78, col, 2.0);
+#ifndef _WIN32
+            if (cv->cr) {
+                stroke_poly3(cv->cr, x + s * 0.38, y + s * 0.24, x + s * 0.66, cy, x + s * 0.38, y + s * 0.76, col, 1.8);
+                break;
+            }
+#endif
+            dd_canvas_line(cv, x + s * 0.38, y + s * 0.24, x + s * 0.66, cy, col, 1.8);
+            dd_canvas_line(cv, x + s * 0.66, cy, x + s * 0.38, y + s * 0.76, col, 1.8);
             break;
         }
         case ICON_CHEVRON_DOWN: {
-            dd_canvas_line(cv, x + s * 0.22, y + s * 0.36, cx, y + s * 0.68, col, 2.0);
-            dd_canvas_line(cv, cx, y + s * 0.68, x + s * 0.78, y + s * 0.36, col, 2.0);
+#ifndef _WIN32
+            if (cv->cr) {
+                stroke_poly3(cv->cr, x + s * 0.24, y + s * 0.38, cx, y + s * 0.66, x + s * 0.76, y + s * 0.38, col, 1.8);
+                break;
+            }
+#endif
+            dd_canvas_line(cv, x + s * 0.24, y + s * 0.38, cx, y + s * 0.66, col, 1.8);
+            dd_canvas_line(cv, cx, y + s * 0.66, x + s * 0.76, y + s * 0.38, col, 1.8);
             break;
         }
         case ICON_CHECK: {
-            dd_canvas_line(cv, x + s * 0.20, cy, x + s * 0.42, y + s * 0.74, col, 2.2);
-            dd_canvas_line(cv, x + s * 0.42, y + s * 0.74, x + s * 0.82, y + s * 0.26, col, 2.2);
+#ifndef _WIN32
+            if (cv->cr) {
+                stroke_poly3(cv->cr, x + s * 0.20, cy + s * 0.02, x + s * 0.42, y + s * 0.72, x + s * 0.80, y + s * 0.28, col, 2.0);
+                break;
+            }
+#endif
+            dd_canvas_line(cv, x + s * 0.20, cy, x + s * 0.42, y + s * 0.72, col, 2.0);
+            dd_canvas_line(cv, x + s * 0.42, y + s * 0.72, x + s * 0.80, y + s * 0.28, col, 2.0);
             break;
         }
         case ICON_CLOSE: {
-            dd_canvas_line(cv, x + s * 0.25, y + s * 0.25, x + s * 0.75, y + s * 0.75, col, 1.8);
-            dd_canvas_line(cv, x + s * 0.75, y + s * 0.25, x + s * 0.25, y + s * 0.75, col, 1.8);
+            dd_canvas_line(cv, x + s * 0.26, y + s * 0.26, x + s * 0.74, y + s * 0.74, col, 1.7);
+            dd_canvas_line(cv, x + s * 0.74, y + s * 0.26, x + s * 0.26, y + s * 0.74, col, 1.7);
             break;
         }
         case ICON_PLUS: {
-            dd_canvas_line(cv, cx, y + s * 0.22, cx, y + s * 0.78, col, 2.0);
-            dd_canvas_line(cv, x + s * 0.22, cy, x + s * 0.78, cy, col, 2.0);
+            dd_canvas_line(cv, cx, y + s * 0.22, cx, y + s * 0.78, col, 1.8);
+            dd_canvas_line(cv, x + s * 0.22, cy, x + s * 0.78, cy, col, 1.8);
             break;
         }
         case ICON_REFRESH: {
-            dd_canvas_circle(cv, cx, cy, s * 0.32, dd_color_hex(0,0), col, 1.8);
-            dd_canvas_line(cv, cx + s * 0.15, y + s * 0.16, cx + s * 0.36, y + s * 0.24, col, 1.8);
+#ifndef _WIN32
+            if (cv->cr) {
+                double r = s * 0.32;
+                C.new_path(cv->cr);
+                C.arc(cv->cr, cx, cy, r, -M_PI * 0.20, M_PI * 1.35);
+                C.set_source_rgba(cv->cr, col.r, col.g, col.b, col.a);
+                C.set_line_width(cv->cr, 1.7);
+                C.stroke(cv->cr);
+                double ax = cx + cos(-M_PI * 0.20) * r;
+                double ay = cy + sin(-M_PI * 0.20) * r;
+                stroke_poly3(cv->cr, ax - s * 0.16, ay - s * 0.04, ax + s * 0.02, ay + s * 0.03, ax + s * 0.04, ay - s * 0.16, col, 1.7);
+                break;
+            }
+#endif
+            dd_canvas_circle(cv, cx, cy, s * 0.32, dd_color_hex(0,0), col, 1.7);
             break;
         }
         case ICON_REVEAL: {
-            dd_canvas_round_rect(cv, (DDRect){x + 2, y + 3, s - 4, s - 6}, 2.0, dd_color_hex(0,0), col, 1.6);
-            dd_canvas_line(cv, cx - 2, cy + 2, cx + 3, cy - 3, col, 1.8);
+            dd_canvas_round_rect(cv, (DDRect){x + 2.0, y + 3.0, s - 4.0, s - 6.0}, 2.2, dd_color_hex(0,0), col, 1.5);
+            dd_canvas_line(cv, cx - 1.5, cy + 1.5, cx + 2.8, cy - 2.8, col, 1.5);
+#ifndef _WIN32
+            if (cv->cr) {
+                stroke_poly3(cv->cr, cx - 0.5, cy - 2.8, cx + 2.8, cy - 2.8, cx + 2.8, cy + 0.5, col, 1.5);
+                break;
+            }
+#endif
+            break;
+        }
+        case ICON_COPY: {
+            dd_canvas_round_rect(cv, (DDRect){x + s * 0.32, y + s * 0.16, s * 0.50, s * 0.54}, 2.0, dd_color_hex(0,0), col, 1.4);
+            dd_canvas_round_rect(cv, (DDRect){x + s * 0.18, y + s * 0.30, s * 0.50, s * 0.54}, 2.0, dd_color_hex(0,0), col, 1.4);
+            break;
+        }
+        case ICON_EYE: {
+#ifndef _WIN32
+            if (cv->cr) {
+                C.new_path(cv->cr);
+                C.move_to(cv->cr, x + s * 0.12, cy);
+                C.curve_to(cv->cr, x + s * 0.30, y + s * 0.20, x + s * 0.70, y + s * 0.20, x + s * 0.88, cy);
+                C.curve_to(cv->cr, x + s * 0.70, y + s * 0.80, x + s * 0.30, y + s * 0.80, x + s * 0.12, cy);
+                C.close_path(cv->cr);
+                C.set_source_rgba(cv->cr, col.r, col.g, col.b, col.a);
+                C.set_line_width(cv->cr, 1.5);
+                C.stroke(cv->cr);
+                dd_canvas_circle(cv, cx, cy, s * 0.12, col, dd_color_hex(0,0), 0.0);
+                break;
+            }
+#endif
+            dd_canvas_round_rect(cv, (DDRect){x + s * 0.14, y + s * 0.28, s * 0.72, s * 0.44}, s * 0.22, dd_color_hex(0,0), col, 1.5);
+            dd_canvas_circle(cv, cx, cy, s * 0.11, col, dd_color_hex(0,0), 0.0);
+            break;
+        }
+        case ICON_SONAR: {
+            // Braun-inspired precision platter ring + vermilion 90-degree wedge + center spindle
+            double r_in = s * 0.24;
+            double r_out = s * 0.42;
+            DDColor vermilion = dd_color_hex(0xEA580C, col.a);
+            dd_canvas_arc_ring(cv, cx, cy, r_in, r_out, 0.08, 1.5 * M_PI - 0.08, col, dd_color_hex(0,0));
+            dd_canvas_arc_ring(cv, cx, cy, r_in, r_out, -0.5 * M_PI + 0.08, -0.08, vermilion, dd_color_hex(0,0));
+            dd_canvas_circle(cv, cx, cy, s * 0.11, col, dd_color_hex(0,0), 0.0);
+            break;
+        }
+        case ICON_TRAY: {
+            dd_canvas_round_rect(cv, (DDRect){x + 2.0, y + 3.0, s - 4.0, s - 6.0}, 2.2, dd_color_hex(0,0), col, 1.5);
+            dd_canvas_line(cv, x + 2.5, y + s * 0.62, x + s - 2.5, y + s * 0.62, col, 1.3);
+            dd_canvas_circle(cv, x + s * 0.74, y + s * 0.75, 1.3, col, dd_color_hex(0,0), 0.0);
+            break;
+        }
+        case ICON_APPS: {
+            double bw = s * 0.30;
+            dd_canvas_round_rect(cv, (DDRect){x + s * 0.16, y + s * 0.16, bw, bw}, 1.8, dd_color_hex(0,0), col, 1.4);
+            dd_canvas_round_rect(cv, (DDRect){x + s * 0.54, y + s * 0.16, bw, bw}, 1.8, dd_color_hex(0,0), col, 1.4);
+            dd_canvas_round_rect(cv, (DDRect){x + s * 0.16, y + s * 0.54, bw, bw}, 1.8, dd_color_hex(0,0), col, 1.4);
+            dd_canvas_round_rect(cv, (DDRect){x + s * 0.54, y + s * 0.54, bw, bw}, 1.8, dd_color_hex(0,0), col, 1.4);
+            break;
+        }
+        case ICON_DEVELOPER: {
+#ifndef _WIN32
+            if (cv->cr) {
+                stroke_poly3(cv->cr, x + s * 0.34, y + s * 0.28, x + s * 0.14, cy, x + s * 0.34, y + s * 0.72, col, 1.6);
+                stroke_poly3(cv->cr, x + s * 0.66, y + s * 0.28, x + s * 0.86, cy, x + s * 0.66, y + s * 0.72, col, 1.6);
+                dd_canvas_line(cv, x + s * 0.55, y + s * 0.24, x + s * 0.45, y + s * 0.76, col, 1.4);
+                break;
+            }
+#endif
+            dd_canvas_line(cv, x + s * 0.36, y + s * 0.28, x + s * 0.16, cy, col, 1.6);
+            dd_canvas_line(cv, x + s * 0.16, cy, x + s * 0.36, y + s * 0.72, col, 1.6);
+            dd_canvas_line(cv, x + s * 0.64, y + s * 0.28, x + s * 0.84, cy, col, 1.6);
+            dd_canvas_line(cv, x + s * 0.84, cy, x + s * 0.64, y + s * 0.72, col, 1.6);
+            break;
+        }
+        case ICON_IMAGE: {
+            dd_canvas_round_rect(cv, (DDRect){x + 2.0, y + 2.5, s - 4.0, s - 5.0}, 2.2, dd_color_hex(0,0), col, 1.4);
+            dd_canvas_circle(cv, x + s * 0.35, y + s * 0.38, s * 0.08, col, dd_color_hex(0,0), 0.0);
+#ifndef _WIN32
+            if (cv->cr) {
+                stroke_poly3(cv->cr, x + 3.0, y + s - 4.0, x + s * 0.54, y + s * 0.50, x + s - 3.0, y + s - 4.0, col, 1.4);
+                break;
+            }
+#endif
+            break;
+        }
+        case ICON_VIDEO: {
+            dd_canvas_round_rect(cv, (DDRect){x + 2.0, y + 2.5, s - 4.0, s - 5.0}, 2.2, dd_color_hex(0,0), col, 1.4);
+#ifndef _WIN32
+            if (cv->cr) {
+                C.new_path(cv->cr);
+                C.move_to(cv->cr, x + s * 0.40, y + s * 0.32);
+                C.line_to(cv->cr, x + s * 0.68, cy);
+                C.line_to(cv->cr, x + s * 0.40, y + s * 0.68);
+                C.close_path(cv->cr);
+                C.set_source_rgba(cv->cr, col.r, col.g, col.b, col.a);
+                C.fill(cv->cr);
+                break;
+            }
+#endif
+            break;
+        }
+        case ICON_AUDIO: {
+            dd_canvas_circle(cv, x + s * 0.32, y + s * 0.68, s * 0.13, col, dd_color_hex(0,0), 0.0);
+            dd_canvas_circle(cv, x + s * 0.68, y + s * 0.62, s * 0.13, col, dd_color_hex(0,0), 0.0);
+            dd_canvas_line(cv, x + s * 0.43, y + s * 0.68, x + s * 0.43, y + s * 0.24, col, 1.5);
+            dd_canvas_line(cv, x + s * 0.79, y + s * 0.62, x + s * 0.79, y + s * 0.18, col, 1.5);
+            dd_canvas_line(cv, x + s * 0.43, y + s * 0.24, x + s * 0.79, y + s * 0.18, col, 1.8);
+            break;
+        }
+        case ICON_ARCHIVE: {
+            dd_canvas_round_rect(cv, (DDRect){x + 2.5, y + 2.0, s - 5.0, s - 4.0}, 2.2, dd_color_hex(0,0), col, 1.4);
+            dd_canvas_line(cv, cx, y + 3.0, cx, y + s - 3.0, col, 1.3);
+            dd_canvas_line(cv, cx - 2.0, y + s * 0.42, cx + 2.0, y + s * 0.42, col, 1.4);
+            dd_canvas_line(cv, cx - 2.0, y + s * 0.62, cx + 2.0, y + s * 0.62, col, 1.4);
+            break;
+        }
+        case ICON_SYSTEM: {
+            dd_canvas_circle(cv, cx, cy, s * 0.22, dd_color_hex(0,0), col, 1.6);
+            for (int i = 0; i < 6; i++) {
+                double a = i * (M_PI / 3.0);
+                dd_canvas_line(cv, cx + cos(a) * s * 0.24, cy + sin(a) * s * 0.24,
+                               cx + cos(a) * s * 0.40, cy + sin(a) * s * 0.40, col, 1.6);
+            }
+            break;
+        }
+        case ICON_DOWNLOADS: {
+            dd_canvas_line(cv, cx, y + s * 0.18, cx, y + s * 0.64, col, 1.6);
+#ifndef _WIN32
+            if (cv->cr) {
+                stroke_poly3(cv->cr, x + s * 0.30, y + s * 0.46, cx, y + s * 0.66, x + s * 0.70, y + s * 0.46, col, 1.6);
+            }
+#endif
+            dd_canvas_line(cv, x + s * 0.22, y + s * 0.80, x + s * 0.78, y + s * 0.80, col, 1.6);
+            break;
+        }
+        case ICON_CACHE: {
+#ifndef _WIN32
+            if (cv->cr) {
+                C.new_path(cv->cr);
+                C.move_to(cv->cr, x + s * 0.56, y + s * 0.14);
+                C.line_to(cv->cr, x + s * 0.24, y + s * 0.54);
+                C.line_to(cv->cr, x + s * 0.48, y + s * 0.54);
+                C.line_to(cv->cr, x + s * 0.42, y + s * 0.86);
+                C.line_to(cv->cr, x + s * 0.76, y + s * 0.46);
+                C.line_to(cv->cr, x + s * 0.52, y + s * 0.46);
+                C.close_path(cv->cr);
+                C.set_source_rgba(cv->cr, col.r, col.g, col.b, col.a);
+                C.fill(cv->cr);
+                break;
+            }
+#endif
+            dd_canvas_line(cv, x + s * 0.56, y + s * 0.16, x + s * 0.28, y + s * 0.52, col, 1.6);
+            break;
+        }
+        case ICON_VM: {
+            dd_canvas_round_rect(cv, (DDRect){x + 2.0, y + 2.5, s - 4.0, s * 0.58}, 2.2, dd_color_hex(0,0), col, 1.4);
+            dd_canvas_line(cv, cx, y + s * 0.62, cx, y + s * 0.82, col, 1.5);
+            dd_canvas_line(cv, x + s * 0.30, y + s * 0.82, x + s * 0.70, y + s * 0.82, col, 1.5);
             break;
         }
         default: {
-            dd_canvas_round_rect(cv, (DDRect){x + 2, y + 1.5, s - 4, s - 3}, 2.5, col, dd_color_hex(0,0), 0);
+            dd_canvas_round_rect(cv, (DDRect){x + s * 0.20, y + s * 0.14, s * 0.60, s * 0.72}, 2.0, dd_color_hex(0,0), col, 1.4);
+            dd_canvas_line(cv, x + s * 0.32, y + s * 0.38, x + s * 0.68, y + s * 0.38, col, 1.2);
+            dd_canvas_line(cv, x + s * 0.32, y + s * 0.54, x + s * 0.62, y + s * 0.54, col, 1.2);
             break;
         }
     }
+}
+
+typedef struct {
+    char key[544];
+    int w;
+    int h;
+    bool ok;
+    uint32_t *argb;
+} DDImageCacheEntry;
+
+static DDImageCacheEntry g_img_cache[256];
+static int g_img_cache_count = 0;
+
+static const DDImageCacheEntry *get_or_load_image(const char *path, int req_w, int req_h) {
+    if (!path || !*path || req_w <= 0 || req_h <= 0) return NULL;
+    if (req_w > 256) req_w = 256;
+    if (req_h > 256) req_h = 256;
+
+    char key[544];
+    snprintf(key, sizeof(key), "%d:%d:%s", req_w, req_h, path);
+    for (int i = 0; i < g_img_cache_count; i++) {
+        if (strcmp(g_img_cache[i].key, key) == 0) {
+            return &g_img_cache[i];
+        }
+    }
+
+    int slot = g_img_cache_count < 256 ? g_img_cache_count++ : (int)((unsigned)key[0] % 256);
+    DDImageCacheEntry *e = &g_img_cache[slot];
+    free(e->argb);
+    memset(e, 0, sizeof(*e));
+    snprintf(e->key, sizeof(e->key), "%s", key);
+
+#ifdef _WIN32
+    SHFILEINFOA sfi;
+    memset(&sfi, 0, sizeof(sfi));
+    if (SHGetFileInfoA(path, 0, &sfi, sizeof(sfi), SHGFI_ICON | SHGFI_LARGEICON) && sfi.hIcon) {
+        HDC hdc = CreateCompatibleDC(NULL);
+        BITMAPINFO bmi;
+        memset(&bmi, 0, sizeof(bmi));
+        bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+        bmi.bmiHeader.biWidth = req_w;
+        bmi.bmiHeader.biHeight = -req_h;
+        bmi.bmiHeader.biPlanes = 1;
+        bmi.bmiHeader.biBitCount = 32;
+        bmi.bmiHeader.biCompression = BI_RGB;
+        void *bits = NULL;
+        HBITMAP hbm = CreateDIBSection(hdc, &bmi, DIB_RGB_COLORS, &bits, NULL, 0);
+        if (hbm && bits) {
+            HGDIOBJ old = SelectObject(hdc, hbm);
+            DrawIconEx(hdc, 0, 0, sfi.hIcon, req_w, req_h, 0, NULL, DI_NORMAL);
+            e->argb = (uint32_t *)malloc((size_t)req_w * (size_t)req_h * sizeof(uint32_t));
+            if (e->argb) {
+                memcpy(e->argb, bits, (size_t)req_w * (size_t)req_h * sizeof(uint32_t));
+                e->w = req_w;
+                e->h = req_h;
+                e->ok = true;
+            }
+            SelectObject(hdc, old);
+        }
+        if (hbm) DeleteObject(hbm);
+        DeleteDC(hdc);
+        DestroyIcon(sfi.hIcon);
+    }
+#else
+    if (init_gdk_pixbuf()) {
+        void *pb = GDK.new_from_file_at_scale(path, req_w, req_h, 1, NULL);
+        if (pb) {
+            int pw = GDK.get_width(pb);
+            int ph = GDK.get_height(pb);
+            int rs = GDK.get_rowstride(pb);
+            int nc = GDK.get_n_channels(pb);
+            const unsigned char *px = GDK.get_pixels(pb);
+            if (pw > 0 && ph > 0 && (nc == 3 || nc == 4) && px) {
+                e->argb = (uint32_t *)malloc((size_t)pw * (size_t)ph * sizeof(uint32_t));
+                if (e->argb) {
+                    bool is_symbolic = (strstr(path, "-symbolic") != NULL);
+                    for (int py = 0; py < ph; py++) {
+                        const unsigned char *row = px + py * rs;
+                        for (int x = 0; x < pw; x++) {
+                            uint32_t r = row[x * nc + 0];
+                            uint32_t g = row[x * nc + 1];
+                            uint32_t b = row[x * nc + 2];
+                            uint32_t a = (nc == 4) ? row[x * nc + 3] : 255u;
+                            if (is_symbolic && a > 16 && r < 80 && g < 80 && b < 80) {
+                                r = 212; g = 212; b = 216;
+                            }
+                            e->argb[py * pw + x] = (a << 24) | (r << 16) | (g << 8) | b;
+                        }
+                    }
+                    e->w = pw;
+                    e->h = ph;
+                    e->ok = true;
+                }
+            }
+            if (GDK.unref) GDK.unref(pb);
+        }
+    }
+#endif
+    return e;
+}
+
+bool dd_canvas_draw_image_file(DDCanvas *cv, const char *path, double x, double y, double w, double h) {
+    if (!cv || !cv->pixels || !path || !*path || w < 2.0 || h < 2.0) return false;
+    int req_w = (int)round(w);
+    int req_h = (int)round(h);
+    const DDImageCacheEntry *e = get_or_load_image(path, req_w, req_h);
+    if (!e || !e->ok || !e->argb || e->w <= 0 || e->h <= 0) return false;
+
+#ifndef _WIN32
+    if (cv->surface && C.surface_flush) C.surface_flush(cv->surface);
+#endif
+
+    int dx0 = (int)round(x + (w - (double)e->w) * 0.5);
+    int dy0 = (int)round(y + (h - (double)e->h) * 0.5);
+    DDRect cl = cv->clip_stack[cv->clip_depth];
+    int cx0 = (int)cl.x > 0 ? (int)cl.x : 0;
+    int cy0 = (int)cl.y > 0 ? (int)cl.y : 0;
+    int cx1 = (int)(cl.x + cl.w) < cv->width ? (int)(cl.x + cl.w) : cv->width;
+    int cy1 = (int)(cl.y + cl.h) < cv->height ? (int)(cl.y + cl.h) : cv->height;
+
+    for (int sy = 0; sy < e->h; sy++) {
+        int dy = dy0 + sy;
+        if (dy < cy0 || dy >= cy1) continue;
+        uint32_t *dst_row = &cv->pixels[dy * cv->width];
+        const uint32_t *src_row = &e->argb[sy * e->w];
+        for (int sx = 0; sx < e->w; sx++) {
+            int dx = dx0 + sx;
+            if (dx < cx0 || dx >= cx1) continue;
+            uint32_t sp = src_row[sx];
+            uint32_t sa = (sp >> 24) & 0xFFu;
+            if (sa == 0) continue;
+            uint32_t sr = (sp >> 16) & 0xFFu;
+            uint32_t sg = (sp >> 8) & 0xFFu;
+            uint32_t sb = sp & 0xFFu;
+            if (sa == 255u) {
+                dst_row[dx] = (0xFFu << 24) | (sr << 16) | (sg << 8) | sb;
+            } else {
+                uint32_t dp = dst_row[dx];
+                uint32_t dr = (dp >> 16) & 0xFFu;
+                uint32_t dg = (dp >> 8) & 0xFFu;
+                uint32_t db = dp & 0xFFu;
+                uint32_t inv_a = 255u - sa;
+                uint32_t or_ = (sr * sa + dr * inv_a + 127u) / 255u;
+                uint32_t og_ = (sg * sa + dg * inv_a + 127u) / 255u;
+                uint32_t ob_ = (sb * sa + db * inv_a + 127u) / 255u;
+                if (or_ > 255u) or_ = 255u;
+                if (og_ > 255u) og_ = 255u;
+                if (ob_ > 255u) ob_ = 255u;
+                dst_row[dx] = (0xFFu << 24) | (or_ << 16) | (og_ << 8) | ob_;
+            }
+        }
+    }
+
+#ifndef _WIN32
+    if (cv->surface && C.surface_mark_dirty) C.surface_mark_dirty(cv->surface);
+#endif
+    return true;
 }
 
 void dd_canvas_clear_hits(DDCanvas *cv) {

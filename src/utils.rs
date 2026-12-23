@@ -144,8 +144,8 @@ impl Sha256 {
     pub fn new() -> Self {
         Self {
             state: [
-                0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
-                0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+                0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
+                0x5be0cd19,
             ],
             bitlen: 0,
             data: [0u8; 64],
@@ -279,17 +279,23 @@ pub fn sha256_file_bounded(path: &Path, max_bytes: i64, nocache: bool) -> Option
     if max_bytes > 0 && file_len > max_bytes * 2 {
         let chunk = (max_bytes as usize / 2).clamp(4096, 32768);
         let mut buf = vec![0u8; chunk];
-        for &off in &[0u64, (file_len as u64) / 2, (file_len as u64).saturating_sub(chunk as u64)] {
-            if f.seek(SeekFrom::Start(off)).is_ok() {
-                if let Ok(n) = f.read(&mut buf) {
-                    hasher.update(&buf[..n]);
-                }
-            }
+        for &off in &[
+            0u64,
+            (file_len as u64) / 2,
+            (file_len as u64).saturating_sub(chunk as u64),
+        ] {
+            f.seek(SeekFrom::Start(off)).ok()?;
+            f.read_exact(&mut buf).ok()?;
+            hasher.update(&buf);
         }
         return Some(hasher.finalize());
     }
 
-    let buf_sz = if max_bytes > 0 && max_bytes <= 65536 { 65536 } else { 262144 };
+    let buf_sz = if max_bytes > 0 && max_bytes <= 65536 {
+        65536
+    } else {
+        262144
+    };
     let mut buf = vec![0u8; buf_sz];
     let mut total_read = 0i64;
 
@@ -318,7 +324,12 @@ pub fn sha256_file_bounded(path: &Path, max_bytes: i64, nocache: bool) -> Option
     if nocache && total_read > 0 {
         use std::os::unix::io::AsRawFd;
         unsafe {
-            let _ = posix_fadvise(f.as_raw_fd(), 0, file_len.max(total_read), 4 /* POSIX_FADV_DONTNEED */);
+            let _ = posix_fadvise(
+                f.as_raw_fd(),
+                0,
+                file_len.max(total_read),
+                4, /* POSIX_FADV_DONTNEED */
+            );
         }
     }
     #[cfg(not(unix))]
@@ -341,7 +352,7 @@ pub fn resolve_data_dir(subdir: &str) -> PathBuf {
     #[cfg(windows)]
     {
         if let Ok(appdata) = env::var("APPDATA") {
-            let dir = PathBuf::from(&appdata).join("DiskSonar").join(subdir);
+            let dir = PathBuf::from(&appdata).join("DiskDive").join(subdir);
             if fs::create_dir_all(&dir).is_ok() {
                 return dir;
             }
@@ -353,14 +364,16 @@ pub fn resolve_data_dir(subdir: &str) -> PathBuf {
             let base = if subdir == "Trash/files" || subdir == "Trash/info" {
                 PathBuf::from(home).join(".local/share").join(subdir)
             } else {
-                PathBuf::from(&home).join(".local/share/DiskSonar").join(subdir)
+                PathBuf::from(&home)
+                    .join(".local/share/DiskDive")
+                    .join(subdir)
             };
             if fs::create_dir_all(&base).is_ok() {
                 return base;
             }
         }
     }
-    let fallback = PathBuf::from("/tmp/DiskSonar").join(subdir);
+    let fallback = PathBuf::from("/tmp/DiskDive").join(subdir);
     let _ = fs::create_dir_all(&fallback);
     fallback
 }

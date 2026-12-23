@@ -55,7 +55,7 @@ fi
 
 ./scripts/make_icon.sh
 cp -f Packaging/disksonar.desktop.template "dist/${APP_EXEC}.desktop"
-cp -f Packaging/Icon/disksonar.png "dist/${APP_EXEC}.png"
+cp -f Packaging/Icon/diskdive.png "dist/${APP_EXEC}.png"
 
 echo "Build complete:"
 if [ -f "dist/${APP_EXEC}" ] && [ -f "dist/${APP_WIN_EXEC}" ]; then

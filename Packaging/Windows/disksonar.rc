@@ -1,6 +1,6 @@
 #include <windows.h>
 
-1 ICON "disksonar.ico"
+1 ICON "diskdive.ico"
 
 VS_VERSION_INFO VERSIONINFO
 FILEVERSION 0,1,1,0
@@ -20,12 +20,12 @@ BEGIN
         BLOCK "040904b0"
         BEGIN
             VALUE "CompanyName", "spydersyrup"
-            VALUE "FileDescription", "DiskSonar Native Disk Storage Analyzer"
+            VALUE "FileDescription", "DiskDive Native Disk Storage Analyzer"
             VALUE "FileVersion", "0.1.1"
-            VALUE "InternalName", "DiskSonar"
+            VALUE "InternalName", "DiskDive"
             VALUE "LegalCopyright", "Copyright (c) 2026 spydersyrup"
-            VALUE "OriginalFilename", "DiskSonar.exe"
-            VALUE "ProductName", "DiskSonar"
+            VALUE "OriginalFilename", "DiskDive.exe"
+            VALUE "ProductName", "DiskDive"
             VALUE "ProductVersion", "0.1.1"
         END
     END

@@ -26,6 +26,8 @@ fn main() {
         "Sources/DiskSonar/Models/FileNode.c",
         "Sources/DiskSonar/Scanning/DiskScanner.c",
         "Sources/DiskSonar/Views/Views.c",
+        "Sources/DiskSonar/Views/TuiView.c",
+        "Sources/DiskSonar/WebBridge.c",
     ];
 
     let mut objects = Vec::new();
@@ -40,7 +42,7 @@ fn main() {
                 "-Wextra",
                 "-Wno-unused-parameter",
                 "-Wno-format-truncation",
-                "-DDISKSONAR_RUST_HOST=1",
+                "-DDISKDIVE_RUST_HOST=1",
                 "-c",
                 src,
                 "-o",
@@ -52,24 +54,27 @@ fn main() {
         objects.push(obj);
     }
 
-    let lib_path = out_dir.join("libdisksonar_platform.a");
+    let lib_path = out_dir.join("libdiskdive_platform.a");
     let mut ar_cmd = Command::new(ar);
     ar_cmd.arg("rcs").arg(&lib_path);
     for obj in &objects {
         ar_cmd.arg(obj);
     }
     let ar_status = ar_cmd.status().expect("Failed to invoke ar");
-    assert!(ar_status.success(), "Failed to archive libdisksonar_platform.a");
+    assert!(
+        ar_status.success(),
+        "Failed to archive libdiskdive_platform.a"
+    );
 
     println!("cargo:rustc-link-search=native={}", out_dir.display());
-    println!("cargo:rustc-link-lib=static=disksonar_platform");
+    println!("cargo:rustc-link-lib=static=diskdive_platform");
 
     if is_windows {
         println!("cargo:rerun-if-changed=Packaging/Windows/disksonar.rc");
-        println!("cargo:rerun-if-changed=Packaging/Windows/disksonar.ico");
+        println!("cargo:rerun-if-changed=Packaging/Windows/diskdive.ico");
         let rc_file = PathBuf::from("Packaging/Windows/disksonar.rc");
         if rc_file.exists() {
-            let rc_obj = out_dir.join("disksonar_res.o");
+            let rc_obj = out_dir.join("diskdive_res.o");
             let windres = "x86_64-w64-mingw32-windres";
             let rc_status = Command::new(windres)
                 .args(["-i", "Packaging/Windows/disksonar.rc", "-O", "coff", "-o"])
@@ -83,7 +88,9 @@ fn main() {
             }
         }
 
-        for lib in ["gdi32", "user32", "shell32", "ole32", "uuid", "comdlg32", "psapi", "advapi32"] {
+        for lib in [
+            "gdi32", "user32", "shell32", "ole32", "uuid", "comdlg32", "psapi", "advapi32",
+        ] {
             println!("cargo:rustc-link-lib=dylib={}", lib);
         }
     } else {

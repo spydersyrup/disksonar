@@ -8,12 +8,23 @@
 #include "../Scanning/DiskScanner.h"
 
 typedef enum {
-    TAB_EXPLORE = 0,
-    TAB_DUPLICATES = 1,
-    TAB_APPLICATIONS = 2,
-    TAB_MONITOR = 3,
-    TAB_SNAPSHOTS = 4
+    TAB_OVERVIEW = 0,
+    TAB_CLEANUP = 1,
+    TAB_BROWSE = 2,
+    TAB_DUPLICATES = 3,
+    TAB_APPS = 4
 } DDTab;
+
+typedef enum {
+    CLEAN_FINDINGS = 0,
+    CLEAN_DUPLICATES = 1,
+    CLEAN_APPS = 2
+} DDCleanSubTab;
+
+typedef enum {
+    BROWSE_LIST = 0,
+    BROWSE_MAP = 1
+} DDBrowseView;
 
 typedef enum {
     VIZ_TREEMAP = 0,
@@ -109,7 +120,19 @@ typedef enum {
     ACT_RESCAN_CURRENT,
     ACT_APP_STAGE_LEFTOVER,
     ACT_DUP_CANCEL,
-    ACT_TOGGLE_SHORTCUTS_HELP
+    ACT_TOGGLE_SHORTCUTS_HELP,
+    ACT_DUP_REVEAL,
+    ACT_DUP_QUICKLOOK,
+    ACT_APP_REVEAL_BUNDLE,
+    ACT_APP_REVEAL_LEFTOVER,
+    ACT_FINDINGS_STAGE_SAFE,
+    ACT_FINDINGS_REVEAL,
+    ACT_SWITCH_CLEAN_SUBTAB,
+    ACT_SWITCH_BROWSE_VIEW,
+    ACT_FILTER_CATEGORY,
+    ACT_CLEAR_CATEGORY,
+    ACT_DISMISS_FREED_BANNER,
+    ACT_TOGGLE_RIGHT_VIZ
 } DDActionCode;
 
 typedef struct {
@@ -120,6 +143,10 @@ typedef struct {
     DDFileTree *tree;
 
     DDTab active_tab;
+    DDCleanSubTab clean_subtab;
+    DDBrowseView browse_view;
+    bool browse_use_treemap;
+    int filter_category;
     DDVizMode viz_mode;
     DDColorMode color_mode;
     int depth_limit;
@@ -137,6 +164,9 @@ typedef struct {
 
     double copy_confirm_until;
     double inspector_copy_until;
+    int64_t last_freed_bytes;
+    int last_freed_count;
+    double last_freed_until;
 
     DDVolumeInfo primary_vol;
     DDQuickWins quick_wins;
