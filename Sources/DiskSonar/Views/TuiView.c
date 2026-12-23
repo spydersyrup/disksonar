@@ -503,10 +503,16 @@ int dd_run_tui(const char *target_dir, const char *cli_exclude) {
                         dd_tree_prune_paths(ts.tree, paths, res.trashed_path_count, &ts.browse_folder, &dummy_sel);
                         rebuild_findings_list(&ts);
                     }
-                    dd_queue_clear(&ts.queue);
+                    for (int i = 0; i < res.trashed_path_count; i++) {
+                        dd_queue_unstage_path(&ts.queue, paths[i]);
+                    }
                     char fsz[32];
                     dd_format_bytes(res.freed_bytes, fsz, sizeof(fsz));
-                    snprintf(ts.status_msg, sizeof(ts.status_msg), "Moved %d item(s) (%s) to OS Trash", res.trashed_count, fsz);
+                    if (res.failed_count > 0) {
+                        snprintf(ts.status_msg, sizeof(ts.status_msg), "Moved %d item(s) (%s); %d failed and kept in queue", res.trashed_count, fsz, res.failed_count);
+                    } else {
+                        snprintf(ts.status_msg, sizeof(ts.status_msg), "Moved %d item(s) (%s) to OS Trash", res.trashed_count, fsz);
+                    }
                     free(paths);
                 }
             } else {

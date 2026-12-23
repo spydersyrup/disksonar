@@ -26,6 +26,8 @@ fn should_use_webview(args: &[String]) -> bool {
                 | "--csv"
                 | "--html"
                 | "--cairo"
+                | "--exclude"
+                | "-e"
                 | "-h"
                 | "--help"
                 | "-v"

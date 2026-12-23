@@ -140,20 +140,38 @@ function openFileCtxMenu(e, id) {
   const ch = state.children.find(c => c.id === id);
   const m = document.getElementById('ctx-menu');
   if (!ch || !m) return;
-  const qPath = JSON.stringify(ch.path).replace(/"/g, '&quot;');
-  const qName = JSON.stringify(ch.name).replace(/"/g, '&quot;');
-  m.innerHTML = `
-    <div class="ctx-title">${esc(ch.name)}</div>
-    ${ch.is_dir ? `<button class="ctx-item" onclick="closeCtxMenu();hoveredId=-1;doAction('navigate','',${ch.id})">Open Folder</button>` : ''}
-    <button class="ctx-item" onclick="closeCtxMenu();doAction('reveal_node','',${ch.id})">Reveal in File Manager</button>
-    <div class="ctx-sep"></div>
-    <button class="ctx-item" onclick="closeCtxMenu();copyPath(${qName})">Copy Name</button>
-    <button class="ctx-item" onclick="closeCtxMenu();copyPath(${qPath})">Copy Full Path</button>
-    <div class="ctx-sep"></div>
-    ${ch.protected
-      ? '<button class="ctx-item" disabled>Protected Path</button>'
-      : `<button class="ctx-item ${ch.staged?'':'danger'}" onclick="closeCtxMenu();doAction('stage_node','Files',${ch.id})">${ch.staged ? 'Remove from Trash' : 'Move to Trash'}</button>`}
-  `;
+  m.innerHTML = '';
+
+  const addTitle = (txt) => {
+    const el = document.createElement('div');
+    el.className = 'ctx-title';
+    el.textContent = txt;
+    m.appendChild(el);
+  };
+  const addSep = () => {
+    const el = document.createElement('div');
+    el.className = 'ctx-sep';
+    m.appendChild(el);
+  };
+  const addItem = (label, onClick, opts = {}) => {
+    const btn = document.createElement('button');
+    btn.className = 'ctx-item' + (opts.danger ? ' danger' : '');
+    btn.textContent = label;
+    if (opts.disabled) btn.disabled = true;
+    else btn.addEventListener('click', () => { closeCtxMenu(); onClick(); });
+    m.appendChild(btn);
+  };
+
+  addTitle(ch.name);
+  if (ch.is_dir) addItem('Open Folder', () => { hoveredId = -1; doAction('navigate', '', ch.id); });
+  addItem('Reveal in File Manager', () => doAction('reveal_node', '', ch.id));
+  addSep();
+  addItem('Copy Name', () => copyPath(ch.name));
+  addItem('Copy Full Path', () => copyPath(ch.path));
+  addSep();
+  if (ch.protected) addItem('Protected Path', () => {}, { disabled: true });
+  else addItem(ch.staged ? 'Remove from Trash' : 'Move to Trash', () => doAction('stage_node', 'Files', ch.id), { danger: !ch.staged });
+
   m.classList.add('open');
   const mw = 220, mh = 210;
   const x = Math.min(window.innerWidth - mw - 10, Math.max(8, e.clientX));

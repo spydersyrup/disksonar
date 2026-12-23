@@ -34,6 +34,10 @@ function catIcon(isDir, cat) {
 }
 
 function arcPath(cx, cy, rIn, rOut, a0, a1) {
+  if (a1 - a0 >= Math.PI * 2 - 0.001) {
+    const mid = a0 + Math.PI;
+    return arcPath(cx, cy, rIn, rOut, a0, mid) + ' ' + arcPath(cx, cy, rIn, rOut, mid, a0 + Math.PI * 2 - 0.001);
+  }
   const x0 = cx + rOut * Math.cos(a0), y0 = cy + rOut * Math.sin(a0);
   const x1 = cx + rOut * Math.cos(a1), y1 = cy + rOut * Math.sin(a1);
   const x2 = cx + rIn * Math.cos(a1),  y2 = cy + rIn * Math.sin(a1);

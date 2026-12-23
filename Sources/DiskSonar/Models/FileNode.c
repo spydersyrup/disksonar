@@ -1434,13 +1434,7 @@ static void run_duplicates_worker(DDDuplicateStore *store) {
                 }
                 if (end - idx >= 2) {
                     for (size_t k = idx; k < end; k++) {
-                        if (cands[k].size <= 65536) {
-                            memcpy(cands[k].hash_full, cands[k].hash64, 32);
-                            cands[k].ok_full = true;
-                            store->progress_done++;
-                        } else {
-                            p3_indices[p3_count++] = k;
-                        }
+                        p3_indices[p3_count++] = k;
                     }
                 }
                 idx = end;
@@ -1458,8 +1452,17 @@ static void run_duplicates_worker(DDDuplicateStore *store) {
             pass3_worker(&ctx);
         } else {
             pthread_t tids[6];
-            for (int t = 0; t < nth; t++) pthread_create(&tids[t], NULL, pass3_worker, &ctx);
-            for (int t = 0; t < nth; t++) pthread_join(tids[t], NULL);
+            int created = 0;
+            for (int t = 0; t < nth; t++) {
+                if (pthread_create(&tids[created], NULL, pass3_worker, &ctx) == 0) {
+                    created++;
+                }
+            }
+            if (created == 0) {
+                pass3_worker(&ctx);
+            } else {
+                for (int t = 0; t < created; t++) pthread_join(tids[t], NULL);
+            }
         }
     }
 #else
