@@ -198,6 +198,10 @@ static bool tui_scan(TuiState *ts) {
     if (ts->cli_exclude && *ts->cli_exclude) {
         dd_scanner_add_exclude(sc, ts->cli_exclude);
     }
+    const char *env_exclude = getenv("DISKDIVE_EXCLUDE");
+    if (env_exclude && *env_exclude) {
+        dd_scanner_add_exclude(sc, env_exclude);
+    }
     dd_scanner_start(sc, ts->root_dir);
     DDScanProgress pr;
     do {

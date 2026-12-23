@@ -435,7 +435,7 @@ bool dd_is_protected_path(const char *path, const char *name, const char **out_r
         str_eq_ci(base, ".kube") || str_eq_ci(base, ".azure") || str_eq_ci(base, ".password-store") ||
         (path && (path_has_segment_ci(path, ".ssh") || path_has_segment_ci(path, ".gnupg") ||
                   path_has_segment_ci(path, ".aws") || path_has_segment_ci(path, ".kube") ||
-                  path_has_segment_ci(path, ".password-store")))) {
+                  path_has_segment_ci(path, ".azure") || path_has_segment_ci(path, ".password-store")))) {
         if (out_reason) *out_reason = "Protected security / cloud credentials directory";
         return true;
     }
@@ -1613,9 +1613,13 @@ void dd_duplicates_prune(DDDuplicateStore *store, char trashed_paths[][512], int
                 fw++;
             }
         }
+        bool had_omitted = (g->total_count > g->count);
         g->total_count -= g->count - fw;
         g->count = fw;
-        if (g->total_count >= 2) {
+        if (had_omitted && fw == 0) {
+            g->total_count = 0;
+        }
+        if (g->total_count >= 2 && !(had_omitted && g->count < 2)) {
             g->wasted_bytes = g->file_size * (int64_t)(g->total_count - 1);
             store->total_reclaimable += g->wasted_bytes;
             if (gw != i) store->groups[gw] = *g;
@@ -1710,16 +1714,18 @@ bool dd_resolve_app_icon(const char *icon_name, const char *bundle_id, const cha
     char low_name[128] = "", prefix_name[128] = "", strip_d[128] = "";
     if (icon_name && *icon_name) {
         size_t ilen = strlen(icon_name);
+        size_t low_len = 0;
         for (size_t i = 0; i < ilen && i + 1 < sizeof(low_name); i++) {
             low_name[i] = (char)tolower((unsigned char)icon_name[i]);
             low_name[i + 1] = '\0';
+            low_len = i + 1;
         }
         const char *dash = strchr(low_name, '-');
         if (dash && dash > low_name + 2) {
             snprintf(prefix_name, sizeof(prefix_name), "%.*s", (int)(dash - low_name), low_name);
         }
-        if (ilen > 4 && low_name[ilen - 1] == 'd') {
-            snprintf(strip_d, sizeof(strip_d), "%.*s", (int)(ilen - 1), low_name);
+        if (low_len > 4 && low_name[low_len - 1] == 'd') {
+            snprintf(strip_d, sizeof(strip_d), "%.*s", (int)(low_len - 1), low_name);
         }
     }
 

@@ -326,7 +326,8 @@ void dd_monitor_sample(DDSystemMonitor *mon) {
                 if (strncmp(dev, "/dev/", 5) != 0 || strncmp(dev, "/dev/loop", 9) == 0 ||
                     strncmp(mnt, "/proc", 5) == 0 || strncmp(mnt, "/sys", 4) == 0 ||
                     strncmp(mnt, "/dev", 4) == 0 || strncmp(mnt, "/run", 4) == 0 ||
-                    strncmp(mnt, "/boot", 5) == 0 || strncmp(mnt, "/snap", 5) == 0 ||
+                    strcmp(mnt, "/boot") == 0 || strncmp(mnt, "/boot/", 6) == 0 ||
+                    strcmp(mnt, "/snap") == 0 || strncmp(mnt, "/snap/", 6) == 0 ||
                     strncmp(fstype, "fuse", 4) == 0 || strcmp(fstype, "autofs") == 0 ||
                     strcmp(fstype, "tmpfs") == 0 || strcmp(fstype, "cgroup2") == 0 ||
                     strcmp(fstype, "overlay") == 0 || strcmp(fstype, "squashfs") == 0) {

@@ -13,6 +13,7 @@ let fileSortAsc = localStorage.getItem('diskdive_file_sort_asc') === '1';
 let showHidden = localStorage.getItem('diskdive_show_hidden') !== '0';
 let filterCat = -1;
 let hoveredId = -1;
+let confirmedQueueVersion = 0;
 let scanStartMs = 0;
 let dupScanStartMs = 0;
 let toastTimer = null;
@@ -37,18 +38,25 @@ function toggleTheme() {
 updateThemeIcon();
 
 let fetchInFlight = false;
+let fetchPending = false;
 async function fetchState() {
-  if (fetchInFlight) return;
+  if (fetchInFlight) {
+    fetchPending = true;
+    return;
+  }
   fetchInFlight = true;
   try {
-    const r = await fetch('/api/state', { headers: { 'X-DiskDive-Token': TOKEN } });
-    if (!r.ok) return;
-    state = await r.json();
-    if (state.scanning && !scanStartMs) scanStartMs = Date.now();
-    else if (!state.scanning) scanStartMs = 0;
-    if (state.duplicates && state.duplicates.scanning && !dupScanStartMs) dupScanStartMs = Date.now();
-    else if (!state.duplicates || !state.duplicates.scanning) dupScanStartMs = 0;
-    renderAll();
+    do {
+      fetchPending = false;
+      const r = await fetch('/api/state', { headers: { 'X-DiskDive-Token': TOKEN } });
+      if (!r.ok) break;
+      state = await r.json();
+      if (state.scanning && !scanStartMs) scanStartMs = Date.now();
+      else if (!state.scanning) scanStartMs = 0;
+      if (state.duplicates && state.duplicates.scanning && !dupScanStartMs) dupScanStartMs = Date.now();
+      else if (!state.duplicates || !state.duplicates.scanning) dupScanStartMs = 0;
+      renderAll();
+    } while (fetchPending);
   } catch (_) {
   } finally {
     fetchInFlight = false;
@@ -81,6 +89,7 @@ function hideToast() { document.getElementById('toast').classList.remove('visibl
 
 function openConfirmModal() {
   if (!state || !state.queue.count) return;
+  confirmedQueueVersion = state.queue.version || 0;
   document.getElementById('confirm-title').textContent =
     `Move ${state.queue.count} item${state.queue.count===1?'':'s'} (${fmtBytes(state.queue.total_size)}) to Trash?`;
   document.getElementById('confirm-backdrop').classList.add('open');
@@ -117,16 +126,37 @@ function openReviewModal() {
     ? ` (showing first ${state.queue.items.length})` : '';
   document.getElementById('review-sub').textContent =
     `${state.queue.count} item${state.queue.count===1?'':'s'}${shownNote} · ${fmtBytes(state.queue.total_size)} ready for Trash`;
-  document.getElementById('review-list').innerHTML = state.queue.items.map(it => `
-    <div class="dup-copy">
-      <div style="flex:1;min-width:0">
-        <div style="font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.name)}</div>
-        <div class="dup-path">${esc(shortPath(it.path))}</div>
-      </div>
-      <span class="num" style="font-size:12.5px;font-weight:600;color:var(--text)">${fmtBytes(it.size)}</span>
-      <button class="btn btn-sm btn-ghost btn-remove-item" onclick="doAction('unstage_index','',${it.index}).then(openReviewModal)">Remove</button>
-    </div>
-  `).join('');
+  const listEl = document.getElementById('review-list');
+  listEl.innerHTML = '';
+  state.queue.items.forEach(it => {
+    const row = document.createElement('div');
+    row.className = 'dup-copy';
+    const info = document.createElement('div');
+    info.style.cssText = 'flex:1;min-width:0';
+    const nm = document.createElement('div');
+    nm.style.cssText = 'font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+    nm.textContent = it.name;
+    const p = document.createElement('div');
+    p.className = 'dup-path';
+    p.textContent = shortPath(it.path);
+    info.appendChild(nm);
+    info.appendChild(p);
+    const sz = document.createElement('span');
+    sz.className = 'num';
+    sz.style.cssText = 'font-size:12.5px;font-weight:600;color:var(--text)';
+    sz.textContent = fmtBytes(it.size);
+    const btn = document.createElement('button');
+    btn.className = 'btn btn-sm btn-ghost btn-remove-item';
+    btn.textContent = 'Remove';
+    btn.addEventListener('click', () => {
+      btn.disabled = true;
+      doAction('unstage_path', it.path).then(openReviewModal);
+    });
+    row.appendChild(info);
+    row.appendChild(sz);
+    row.appendChild(btn);
+    listEl.appendChild(row);
+  });
   document.getElementById('review-backdrop').classList.add('open');
 }
 function closeCtxMenu() {
@@ -281,12 +311,32 @@ document.addEventListener('mousedown', e => {
     active.blur();
   }
 });
+document.addEventListener('click', e => {
+  const copyBtn = e.target.closest('[data-copy-path]');
+  if (copyBtn) {
+    e.stopPropagation();
+    copyPath(copyBtn.dataset.copyPath);
+    return;
+  }
+  const revBtn = e.target.closest('[data-reveal-path]');
+  if (revBtn) {
+    e.stopPropagation();
+    doAction('reveal_path', revBtn.dataset.revealPath);
+  }
+});
 
 async function commitTrash() {
+  const expectedVer = confirmedQueueVersion;
   closeModals();
-  const res = await doAction('commit_trash');
-  if (res.trashed_count > 0) showToast(`Freed ${fmtBytes(res.freed_bytes)} · ${res.trashed_count} item${res.trashed_count===1?'':'s'} moved safely to Trash`);
-  else if (res.failed_count > 0) showToast(`Could not move ${res.failed_count} item(s). Check permissions.`);
+  const res = await doAction('commit_trash', '', expectedVer);
+  if (res.stale) return;
+  if (res.trashed_count > 0 && res.failed_count > 0) {
+    showToast(`Freed ${fmtBytes(res.freed_bytes)} (${res.trashed_count} moved to Trash); ${res.failed_count} failed. Check permissions.`);
+  } else if (res.trashed_count > 0) {
+    showToast(`Freed ${fmtBytes(res.freed_bytes)} · ${res.trashed_count} item${res.trashed_count===1?'':'s'} moved safely to Trash`);
+  } else if (res.failed_count > 0) {
+    showToast(`Could not move ${res.failed_count} item(s). Check permissions.`);
+  }
 }
 
 document.querySelectorAll('.nav-item').forEach(btn => {

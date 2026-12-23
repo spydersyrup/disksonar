@@ -67,13 +67,21 @@ static void apply_env_hooks(DDAppState *st) {
     }
     const char *theme_env = getenv("DISKDIVE_THEME");
     if (theme_env && *theme_env) {
-        if (strcasecmp(theme_env, "dark") == 0) dd_theme_init(&st->theme, true);
-        else if (strcasecmp(theme_env, "light") == 0) dd_theme_init(&st->theme, false);
+        if (strcasecmp(theme_env, "dark") == 0) {
+            st->settings.is_dark = true;
+            dd_theme_init(&st->theme, true);
+        } else if (strcasecmp(theme_env, "light") == 0) {
+            st->settings.is_dark = false;
+            dd_theme_init(&st->theme, false);
+        }
     }
     const char *scan_env = getenv("DISKDIVE_SCAN");
     if (scan_env && *scan_env) {
         dd_app_start_scan(st, scan_env);
     }
+}
+
+static void apply_env_excludes(DDAppState *st) {
     const char *ex_env = getenv("DISKDIVE_EXCLUDE");
     if (ex_env && *ex_env) {
         dd_scanner_add_exclude(st->scanner, ex_env);
@@ -987,6 +995,7 @@ int main(int argc, char **argv) {
     if (cli_exclude) {
         dd_scanner_add_exclude(state.scanner, cli_exclude);
     }
+    apply_env_excludes(&state);
 
     if (target_dir) {
         dd_app_start_scan(&state, target_dir);

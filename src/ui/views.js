@@ -213,7 +213,7 @@ function renderBrowse() {
             <button class="crumb ${i===arr.length-1?'current':''}" onclick="hoveredId=-1;doAction('navigate','',${b.id})">${esc(b.name)}</button>
           `).join('')}
         </div>
-        <button class="btn btn-ghost btn-icon" style="width:28px;height:28px" title="Refresh folder" aria-label="Rescan" onclick="doAction('rescan')">
+        <button class="btn btn-ghost btn-icon" style="width:28px;height:28px" title="Rescan root folder" aria-label="Rescan root" onclick="doAction('rescan')">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
         </button>
         ${hiddenCount > 0 ? `<button class="toolbar-toggle ${showHidden?'active':''}" title="Show or hide system/dot folders" onclick="toggleShowHidden()">${showHidden ? 'Hide hidden' : `Show hidden (${hiddenCount})`}</button>` : ''}
@@ -342,9 +342,15 @@ function toggleCleanupGroup(idx) {
   renderMain();
 }
 
-function toggleCleanupAll(groups) {
+function toggleCleanupAll() {
+  const allGroups = (state.quick_wins && state.quick_wins.groups) ? state.quick_wins.groups : [];
+  const groups = allGroups.filter(g => {
+    if (cleanupFilter === 'safe') return g.is_safe_auto;
+    if (cleanupFilter === 'review') return !g.is_safe_auto;
+    return true;
+  });
   const allOpen = groups.every(g => cleanupExpanded.has(g.index));
-  if (allOpen) cleanupExpanded.clear();
+  if (allOpen) groups.forEach(g => cleanupExpanded.delete(g.index));
   else groups.forEach(g => cleanupExpanded.add(g.index));
   renderMain();
 }
@@ -375,7 +381,7 @@ function renderCleanup() {
           </div>
           ${allGroups.length > 0 ? `
             <div style="display:flex;gap:8px;align-items:center">
-              <button class="btn btn-sm btn-ghost" onclick="toggleCleanupAll(state.quick_wins.groups||[])">${allOpen ? 'Collapse All' : 'Expand All'}</button>
+              <button class="btn btn-sm btn-ghost" onclick="toggleCleanupAll()">${allOpen ? 'Collapse All' : 'Expand All'}</button>
               <div class="seg-switch">
                 <button class="seg-opt ${cleanupFilter==='all'?'active':''}" onclick="cleanupFilter='all';renderMain()">All (${allGroups.length})</button>
                 <button class="seg-opt ${cleanupFilter==='safe'?'active':''}" onclick="cleanupFilter='safe';renderMain()">Safe (${safeCnt})</button>
@@ -524,10 +530,10 @@ function renderDuplicates() {
                         <div style="font-size:12.5px;font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(fname)}</div>
                         <div class="dup-path">${esc(fdir)}</div>
                       </div>
-                      <button class="btn btn-sm btn-ghost btn-icon" style="width:26px;height:26px" title="Copy path" onclick="copyPath(${JSON.stringify(c.path).replace(/"/g,'&quot;')})">
+                      <button class="btn btn-sm btn-ghost btn-icon" style="width:26px;height:26px" title="Copy path" data-copy-path="${esc(c.path)}">
                         <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
                       </button>
-                      <button class="btn btn-sm btn-ghost btn-icon" style="width:26px;height:26px" title="Show in Files" onclick="doAction('reveal_path', ${JSON.stringify(c.path).replace(/"/g,'&quot;')})">
+                      <button class="btn btn-sm btn-ghost btn-icon" style="width:26px;height:26px" title="Show in Files" data-reveal-path="${esc(c.path)}">
                         <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.85"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
                       </button>
                       <button class="btn btn-sm ${c.staged?'btn-danger-soft':''}" onclick="doAction('dup_keep_one','',${(g.index<<16)|j})">${c.staged?'In Trash':'Keep this'}</button>

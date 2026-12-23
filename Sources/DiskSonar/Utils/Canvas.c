@@ -693,7 +693,11 @@ void dd_canvas_text_clipped(DDCanvas *cv, DDRect box, const char *text, double s
         while (len > 0 && ((unsigned char)buf[len] & 0xC0) == 0x80) len--;
         buf[len] = '\0';
         char ell[264];
+#ifdef _WIN32
+        snprintf(ell, sizeof(ell), "%s...", buf);
+#else
         snprintf(ell, sizeof(ell), "%s\xe2\x80\xa6", buf);
+#endif
         if (dd_canvas_measure_text(cv, ell, size, bold, mono) <= box.w) {
             dd_canvas_text(cv, box.x, box.y + (box.h + size * 0.72) * 0.5, ell, size, bold, mono, col);
             return;
@@ -1083,8 +1087,7 @@ static const DDImageCacheEntry *get_or_load_image(const char *path, int req_w, i
     }
 #else
     if (init_gdk_pixbuf()) {
-        void *err = NULL;
-        void *pb = GDK.new_from_file_at_scale(path, req_w, req_h, 1, &err);
+        void *pb = GDK.new_from_file_at_scale(path, req_w, req_h, 1, NULL);
         if (pb) {
             int pw = GDK.get_width(pb);
             int ph = GDK.get_height(pb);

@@ -17,6 +17,7 @@ void dd_web_bridge_free_str(char *s);
 
 // Opens a native GTK3 + WebKitGTK window pointing to url on Linux.
 // Returns 0 on normal close, or -1 if WebKitGTK is unavailable.
+bool dd_webview_available(void);
 int dd_run_webview_window(const char *url, const char *title, int width, int height);
 
 #endif

@@ -464,6 +464,8 @@ char *dd_web_bridge_get_state_json(DDWebBridge *b) {
 
     jb_puts(&jb, ",\"queue\":{\"count\":");
     jb_printf(&jb, "%d", st->cleanup_queue.count);
+    jb_puts(&jb, ",\"version\":");
+    jb_printf(&jb, "%u", (unsigned int)st->cleanup_queue.version);
     jb_puts(&jb, ",\"total_size\":");
     jb_printf(&jb, "%lld", (long long)st->cleanup_queue.total_size);
     jb_puts(&jb, ",\"items\":[");
@@ -526,7 +528,7 @@ char *dd_web_bridge_get_state_json(DDWebBridge *b) {
     jb_puts(&jb, "]}");
 
     jb_puts(&jb, ",\"apps\":{\"loading\":");
-    jb_puts(&jb, st->app_store.loading ? "true" : "false");
+    jb_puts(&jb, (st->app_store.loading || st->app_store.pending_result != NULL) ? "true" : "false");
     jb_puts(&jb, ",\"loaded\":");
     jb_puts(&jb, st->app_store.loaded ? "true" : "false");
     jb_puts(&jb, ",\"count\":");
@@ -653,8 +655,12 @@ char *dd_web_bridge_action_json(DDWebBridge *b, const char *action, const char *
         dd_queue_remove_at(&st->cleanup_queue, arg2);
     } else if (strcmp(action, "clear_queue") == 0) {
         dd_queue_clear(&st->cleanup_queue);
+    } else if (strcmp(action, "unstage_path") == 0 && arg1 && arg1[0]) {
+        dd_queue_unstage_path(&st->cleanup_queue, arg1);
     } else if (strcmp(action, "commit_trash") == 0) {
-        if (st->cleanup_queue.count > 0) {
+        if (arg2 > 0 && (uint32_t)arg2 != st->cleanup_queue.version) {
+            jb_printf(&jb, ",\"stale\":true,\"trashed_count\":0,\"failed_count\":0,\"freed_bytes\":0,\"error\":\"Queue changed while open. Please review again.\"");
+        } else if (st->cleanup_queue.count > 0) {
             int count = st->cleanup_queue.count;
             char (*paths)[512] = (char (*)[512])calloc((size_t)count, 512);
             if (paths) {
@@ -723,6 +729,9 @@ char *dd_web_bridge_action_json(DDWebBridge *b, const char *action, const char *
             const DDInstalledApp *ap = &st->app_store.apps[arg2];
             if (dd_queue_contains_path(&st->cleanup_queue, ap->bundle_path)) {
                 dd_queue_unstage_path(&st->cleanup_queue, ap->bundle_path);
+                for (int l = 0; l < ap->leftover_count; l++) {
+                    dd_queue_unstage_path(&st->cleanup_queue, ap->leftovers[l].path);
+                }
             } else {
                 char r1[160];
                 snprintf(r1, sizeof(r1), "App: %s", ap->name);
@@ -784,6 +793,24 @@ typedef void (*webkit_web_view_load_uri_fn)(void *, const char *);
 typedef void *(*webkit_web_view_get_settings_fn)(void *);
 typedef void (*webkit_settings_set_bool_fn)(void *, int);
 
+bool dd_webview_available(void) {
+    if (!getenv("DISPLAY") && !getenv("WAYLAND_DISPLAY")) {
+        return false;
+    }
+    void *gtk = dlopen("libgtk-3.so.0", RTLD_LAZY);
+    if (!gtk) return false;
+    void *wk = dlopen("libwebkit2gtk-4.1.so.0", RTLD_LAZY);
+    if (!wk) wk = dlopen("libwebkit2gtk-4.0.so.37", RTLD_LAZY);
+    if (!wk) { dlclose(gtk); return false; }
+    int (*f_init_check)(int *, char ***) = (int (*)(int *, char ***))dlsym(gtk, "gtk_init_check");
+    int argc = 0;
+    char **argv = NULL;
+    bool ok = (f_init_check != NULL && f_init_check(&argc, &argv));
+    dlclose(wk);
+    dlclose(gtk);
+    return ok;
+}
+
 int dd_run_webview_window(const char *url, const char *title, int width, int height) {
     if (!getenv("DISPLAY") && !getenv("WAYLAND_DISPLAY")) {
         setenv("DISPLAY", ":0", 1);
@@ -818,7 +845,12 @@ int dd_run_webview_window(const char *url, const char *title, int width, int hei
 
     int argc = 0;
     char **argv = NULL;
-    f_init(&argc, &argv);
+    int (*f_init_check)(int *, char ***) = (int (*)(int *, char ***))dlsym(gtk, "gtk_init_check");
+    if (!f_init_check || !f_init_check(&argc, &argv)) {
+        dlclose(wk);
+        dlclose(gtk);
+        return -1;
+    }
 
     void *win = f_win_new(0); // GTK_WINDOW_TOPLEVEL
     g_gtk_win = win;
@@ -858,6 +890,10 @@ int dd_run_webview_window(const char *url, const char *title, int width, int hei
     return 0;
 }
 #else
+bool dd_webview_available(void) {
+    return false;
+}
+
 int dd_run_webview_window(const char *url, const char *title, int width, int height) {
     (void)url; (void)title; (void)width; (void)height;
     return -1;

@@ -29,6 +29,7 @@ extern "C" {
         cap: c_int,
     ) -> bool;
     fn dd_web_bridge_free_str(s: *mut c_char);
+    fn dd_webview_available() -> bool;
     fn dd_run_webview_window(
         url: *const c_char,
         title: *const c_char,
@@ -413,6 +414,9 @@ fn handle_client(mut stream: TcpStream, bridge: Arc<BridgeHandle>, token: Arc<St
 
 /// Starts the embedded loopback WebView UI. Returns Ok(0) when closed, or Err(()) to fall back to Cairo.
 pub fn run_webview_gui(initial_scan: Option<&str>) -> Result<i32, ()> {
+    if !unsafe { dd_webview_available() } {
+        return Err(());
+    }
     let listener = TcpListener::bind("127.0.0.1:0").map_err(|_| ())?;
     let port = listener.local_addr().map_err(|_| ())?.port();
     let token = Arc::new(generate_token());
