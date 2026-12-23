@@ -192,10 +192,6 @@ function renderBrowse() {
   const otherPct = (otherSz / totalSz) * 100;
   const maxSz = Math.max(1, ...list.map(c => c.size || 0));
   const hiddenCount = (state.children || []).filter(c => c.name.startsWith('.')).length;
-  const selectableIds = list.filter(c => !c.protected).map(c => c.id);
-  const allChecked = selectableIds.length > 0 && selectableIds.every(id => checkedIds.has(id));
-  const checkedItems = list.filter(c => checkedIds.has(c.id));
-  const checkedBytes = checkedItems.reduce((s, c) => s + (c.size || 0), 0);
   const isHiddenFolder = (state.breadcrumbs || []).some(b => b.name && b.name.startsWith('.'));
   const szParts = fmtParts(cf.size);
   const totalItems = (state.root && cf.id === 0) ? state.root.node_count : list.reduce((s, c) => s + (c.is_dir ? c.items : 1), 0);
@@ -209,7 +205,7 @@ function renderBrowse() {
         <div class="crumbs">
           ${(state.breadcrumbs || []).map((b, i, arr) => `
             ${i > 0 ? '<span class="crumb-sep">›</span>' : ''}
-            <button class="crumb ${i===arr.length-1?'current':''}" onclick="checkedIds.clear();hoveredId=-1;selectedId=-1;doAction('navigate','',${b.id})">${esc(b.name)}</button>
+            <button class="crumb ${i===arr.length-1?'current':''}" onclick="hoveredId=-1;doAction('navigate','',${b.id})">${esc(b.name)}</button>
           `).join('')}
         </div>
         <button class="btn btn-ghost btn-icon" style="width:28px;height:28px" title="Refresh folder" aria-label="Rescan" onclick="doAction('rescan')">
@@ -234,13 +230,7 @@ function renderBrowse() {
             <span class="files-hero-unit">${szParts.unit}</span>
             <span class="files-hero-meta num">${list.length} item${list.length===1?'':'s'} here · ${totalItems.toLocaleString()} files inside</span>
           </div>
-          ${checkedItems.length > 0 ? `
-            <div class="batch-bar">
-              <span class="num"><strong>${checkedItems.length}</strong> selected · ${fmtBytes(checkedBytes)}</span>
-              <button class="btn btn-sm btn-primary" onclick="stageChecked()">Move to Trash</button>
-              <button class="btn btn-sm btn-ghost" onclick="checkedIds.clear();renderMain()">Cancel</button>
-            </div>
-          ` : `<div class="files-hover-readout" id="files-readout">${isHiddenFolder ? 'System / app folder — only move items you recognize to Trash' : 'Click a folder to open · Right-click any item for options'}</div>`}
+          <div class="files-hover-readout" id="files-readout">${isHiddenFolder ? 'System / app folder — only move items you recognize to Trash' : 'Click a folder to open · Right-click any item for options'}</div>
         </div>
 
         <div class="files-bar">
@@ -311,7 +301,7 @@ function renderBrowse() {
                          onmouseenter="setHover(${ch.id})" onmouseleave="setHover(-1)"
                          oncontextmenu="openFileCtxMenu(event,${ch.id})"
                          ondblclick="${!ch.is_dir ? `doAction('reveal_node','',${ch.id})` : ''}"
-                         onclick="${ch.is_dir ? `checkedIds.clear();hoveredId=-1;selectedId=-1;doAction('navigate','',${ch.id})` : `doAction('reveal_node','',${ch.id})`}">
+                         onclick="${ch.is_dir ? `hoveredId=-1;doAction('navigate','',${ch.id})` : `doAction('reveal_node','',${ch.id})`}">
                       <div class="tile-top">
                         <div class="tile-icon" style="color:${col}">${catIcon(ch.is_dir, ch.cat)}</div>
                         <div class="tile-size-col">

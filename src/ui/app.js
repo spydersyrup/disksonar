@@ -4,15 +4,13 @@ let lastRenderedKey = '';
 let browseMode = localStorage.getItem('disksonar_browse_mode') || 'ring';
 let searchQuery = '';
 let appQuery = '';
-let appFilter = 'all'; // 'all' | 'leftovers'
-let appSort = localStorage.getItem('disksonar_app_sort') || 'size'; // 'size' | 'name'
-let cleanupFilter = 'all'; // 'all' | 'safe' | 'review'
+let appFilter = 'all';
+let appSort = localStorage.getItem('disksonar_app_sort') || 'size';
+let cleanupFilter = 'all';
 let cleanupExpanded = new Set([0, 1]);
-let fileSort = localStorage.getItem('disksonar_file_sort') || 'size'; // 'size' | 'name'
+let fileSort = localStorage.getItem('disksonar_file_sort') || 'size';
 let fileSortAsc = localStorage.getItem('disksonar_file_sort_asc') === '1';
 let showHidden = localStorage.getItem('disksonar_show_hidden') !== '0';
-let selectedId = -1;
-let checkedIds = new Set();
 let filterCat = -1;
 let hoveredId = -1;
 let toastTimer = null;
@@ -46,7 +44,6 @@ async function fetchState() {
     state = await r.json();
     renderAll();
   } catch (_) {
-    // Keep last known UI state on transient loopback hiccups.
   } finally {
     fetchInFlight = false;
   }
@@ -141,7 +138,7 @@ function openFileCtxMenu(e, id) {
   const qName = JSON.stringify(ch.name).replace(/"/g, '&quot;');
   m.innerHTML = `
     <div class="ctx-title">${esc(ch.name)}</div>
-    ${ch.is_dir ? `<button class="ctx-item" onclick="closeCtxMenu();checkedIds.clear();hoveredId=-1;selectedId=-1;doAction('navigate','',${ch.id})">Open Folder</button>` : ''}
+    ${ch.is_dir ? `<button class="ctx-item" onclick="closeCtxMenu();hoveredId=-1;doAction('navigate','',${ch.id})">Open Folder</button>` : ''}
     <button class="ctx-item" onclick="closeCtxMenu();doAction('reveal_node','',${ch.id})">Reveal in File Manager</button>
     <div class="ctx-sep"></div>
     <button class="ctx-item" onclick="closeCtxMenu();copyPath(${qName})">Copy Name</button>
@@ -157,36 +154,6 @@ function openFileCtxMenu(e, id) {
   const y = Math.min(window.innerHeight - mh - 10, Math.max(8, e.clientY));
   m.style.left = x + 'px';
   m.style.top = y + 'px';
-}
-function toggleCheck(id) {
-  if (checkedIds.has(id)) checkedIds.delete(id);
-  else checkedIds.add(id);
-  renderMain();
-}
-function toggleCheckAll(ids) {
-  const allChecked = ids.length > 0 && ids.every(id => checkedIds.has(id));
-  if (allChecked) checkedIds.clear();
-  else ids.forEach(id => checkedIds.add(id));
-  renderMain();
-}
-async function stageChecked() {
-  if (!state || !state.children || checkedIds.size === 0) return;
-  const ids = Array.from(checkedIds);
-  checkedIds.clear();
-  let added = 0;
-  for (const id of ids) {
-    const ch = state.children.find(c => c.id === id);
-    if (ch && !ch.protected && !ch.staged) {
-      await fetch('/api/action', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-DiskSonar-Token': TOKEN },
-        body: JSON.stringify({ action: 'stage_node', arg1: 'Files', arg2: id })
-      });
-      added++;
-    }
-  }
-  await fetchState();
-  if (added > 0) showToast(`Added ${added} item${added===1?'':'s'} to Trash`);
 }
 function closeModals() {
   closeCtxMenu();
@@ -209,7 +176,6 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     const cm = document.getElementById('ctx-menu');
     if (cm && cm.classList.contains('open')) { closeCtxMenu(); return; }
-    if (checkedIds.size > 0) { checkedIds.clear(); renderMain(); return; }
     if (document.querySelector('.backdrop.open')) { closeModals(); return; }
     if (searchQuery || filterCat >= 0 || appQuery) {
       searchQuery = ''; appQuery = ''; filterCat = -1; renderMain(); return;
@@ -240,7 +206,7 @@ document.addEventListener('keydown', e => {
   }
   if (e.key === 'Backspace' && activeTab === 'browse' && state && state.current_folder && state.current_folder.parent_id >= 0) {
     e.preventDefault();
-    hoveredId = -1; selectedId = -1;
+    hoveredId = -1;
     doAction('nav_back');
     return;
   }
@@ -262,7 +228,7 @@ document.addEventListener('keydown', e => {
     switchTab(tabMap[e.key]);
   }
 });
-/* Native desktop app feel: block webpage text selection, drag, and browser context menu */
+// Prevent webpage text selection, drag, and default context menu outside inputs.
 document.addEventListener('contextmenu', e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
 document.addEventListener('dragstart', e => e.preventDefault());
 document.addEventListener('selectstart', e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); });
@@ -351,7 +317,7 @@ function setHover(id) {
   hoveredId = id;
   document.querySelectorAll('.sunburst-svg').forEach(s => s.classList.toggle('has-hover', id >= 0));
   document.querySelectorAll('.arc-slice').forEach(el => el.classList.toggle('hovered', Number(el.dataset.id) === id));
-  document.querySelectorAll('.file-row[data-id], .ledger-row[data-id], .finder-tile[data-id]').forEach(el => el.classList.toggle('linked', Number(el.dataset.id) === id));
+  document.querySelectorAll('.file-row[data-id], .finder-tile[data-id]').forEach(el => el.classList.toggle('linked', Number(el.dataset.id) === id));
   document.querySelectorAll('.files-bar, .treemap-wrap').forEach(b => b.classList.toggle('has-hover', id >= 0));
   document.querySelectorAll('.files-bar-seg[data-id], .files-legend-item[data-id]').forEach(el => el.classList.toggle('hovered', Number(el.dataset.id) === id));
   document.querySelectorAll('.tm-cell[data-id]').forEach(el => el.classList.toggle('hovered', Number(el.dataset.id) === id));
@@ -379,34 +345,7 @@ function setHover(id) {
     if (hn) hn.textContent = truncHub(hub.name, 16);
     if (hs) { hs.textContent = fmtBytes(hub.size); hs.setAttribute('fill', isHov ? 'var(--accent-text)' : 'var(--text)'); }
     if (hb) hb.textContent = isHov ? `${pct < 0.1 ? '<0.1' : pct.toFixed(1)}% of folder` : (canBack ? '↑ Click for Back' : `${state.root.node_count.toLocaleString()} items`);
-    updateInspectorStrip(isHov ? id : selectedId);
   }
-}
-
-function updateInspectorStrip(targetId) {
-  const el = document.getElementById('inspector-strip');
-  if (!el || !state || !state.children) return;
-  const ch = state.children.find(c => c.id === targetId) || null;
-  const totalSz = Math.max(1, state.current_folder ? state.current_folder.size : 1);
-  if (!ch) {
-    el.innerHTML = '';
-    el.classList.remove('active');
-    return;
-  }
-  el.classList.add('active');
-  const pct = Math.min(100, (ch.size / totalSz) * 100);
-  const pctTxt = pct < 0.1 ? '<0.1%' : pct.toFixed(1) + '%';
-  el.innerHTML = `
-    <div class="inspector-info">
-      <div class="inspector-title">${esc(ch.name)} <span class="num" style="color:var(--text-2);font-weight:500">· ${fmtBytes(ch.size)} (${pctTxt})</span></div>
-      <div class="inspector-sub">${esc(shortPath(ch.path))}</div>
-    </div>
-    <div class="inspector-actions">
-      ${ch.is_dir ? `<button class="btn btn-sm" onclick="hoveredId=-1;selectedId=-1;doAction('navigate','',${ch.id})">Open</button>` : ''}
-      <button class="btn btn-sm btn-ghost" title="Copy path" onclick="copyPath(${JSON.stringify(ch.path).replace(/"/g,'&quot;')})">Copy</button>
-      ${ch.protected ? '<span class="protected-tag">Protected</span>' : `<button class="btn btn-sm ${ch.staged?'btn-staged':''}" onclick="doAction('stage_node','Files',${ch.id})">${ch.staged?'✓ Added':'Remove'}</button>`}
-    </div>
-  `;
 }
 
 function onSliceClick(id, isDir) {
@@ -448,7 +387,6 @@ function renderTreemap(children, colorMap = {}, totalFolderSize = 0) {
   const totalVal = cells.reduce((s, c) => s + c.size, 0) || 1;
   const denom = Math.max(totalFolderSize || 0, totalVal);
 
-  // Squarified treemap layout in percentage coordinates (0..100 x 0..100).
   const rects = [];
   function layoutRow(row, x, y, w, h, horizontal) {
     const rowSum = row.reduce((s, c) => s + c.size, 0) || 1;
@@ -515,7 +453,6 @@ function renderTreemap(children, colorMap = {}, totalFolderSize = 0) {
     const isHero = rw >= 24 && rh >= 28;
     const isMed = !isHero && rw >= 11 && rh >= 12;
     const isTiny = !isHero && !isMed && rw >= 6 && rh >= 7;
-    const darkFg = !c.is_other;
     return `<div class="tm-cell ${c.is_other?'other':''} ${hoveredId===c.id?'hovered':''}" data-id="${c.id}"
       style="left:${rx.toFixed(3)}%;top:${ry.toFixed(3)}%;width:${rw.toFixed(3)}%;height:${rh.toFixed(3)}%;background:${c.color}"
       title="${esc(c.name)} · ${fmtBytes(c.size)} (${pctTxt})"
@@ -530,7 +467,6 @@ function renderTreemap(children, colorMap = {}, totalFolderSize = 0) {
       ` : isTiny ? `
         <div class="tm-title" style="font-size:10.5px">${esc(c.name)}</div>
       ` : ''}
-      ${darkFg ? '' : ''}
     </div>`;
   }).join('')}</div>`;
 }

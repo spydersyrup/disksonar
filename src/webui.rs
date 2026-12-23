@@ -155,7 +155,6 @@ fn parse_action_json(body: &str) -> (String, String, i32) {
                 }
             }
             Some(_) => {
-                // Skip non-string/number primitive tokens (true/false/null).
                 while let Some(&nc) = chars.peek() {
                     if nc == ',' || nc == '}' {
                         break;

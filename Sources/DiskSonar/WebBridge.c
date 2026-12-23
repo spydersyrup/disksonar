@@ -60,7 +60,6 @@ static void bridge_unlock(DDWebBridge *b) {
 #endif
 }
 
-/* Dynamic growable JSON string builder */
 typedef struct {
     char *buf;
     size_t len;
@@ -203,7 +202,7 @@ DDWebBridge *dd_web_bridge_create(void) {
     InitializeCriticalSection(&b->mu);
 #endif
     dd_app_state_init(&b->st);
-    dd_apps_start_load(&b->st.app_store); /* Preload apps in background so Apps tab opens instantly */
+    dd_apps_start_load(&b->st.app_store); /* Preload apps in background so Apps tab opens without delay */
     return b;
 }
 
@@ -238,7 +237,6 @@ char *dd_web_bridge_get_state_json(DDWebBridge *b) {
 
     jb_puts(&jb, "{");
 
-    /* Scan progress */
     jb_puts(&jb, "\"scanning\":");
     jb_puts(&jb, st->scan_progress.is_running ? "true" : "false");
     jb_puts(&jb, ",\"scan_files\":");
@@ -248,7 +246,6 @@ char *dd_web_bridge_get_state_json(DDWebBridge *b) {
     jb_puts(&jb, ",\"scan_path\":");
     jb_str(&jb, st->scan_progress.current_path);
 
-    /* Primary volume */
     jb_puts(&jb, ",\"volume\":{\"name\":");
     jb_str(&jb, st->primary_vol.name[0] ? st->primary_vol.name : "System Volume");
     jb_puts(&jb, ",\"mount\":");
@@ -261,7 +258,6 @@ char *dd_web_bridge_get_state_json(DDWebBridge *b) {
     jb_printf(&jb, "%lld", (long long)st->primary_vol.free_bytes);
     jb_puts(&jb, "}");
 
-    /* Quick locations */
     char home_dir[512], dl_dir[560];
     dd_get_home_dir(home_dir, sizeof(home_dir));
 #ifdef _WIN32
@@ -290,7 +286,6 @@ char *dd_web_bridge_get_state_json(DDWebBridge *b) {
     }
     jb_puts(&jb, "]");
 
-    /* Has tree */
     jb_puts(&jb, ",\"has_tree\":");
     jb_puts(&jb, (st->tree && st->tree->node_count > 0) ? "true" : "false");
 
@@ -309,7 +304,6 @@ char *dd_web_bridge_get_state_json(DDWebBridge *b) {
         jb_printf(&jb, "%d", (int)tree->node_count);
         jb_puts(&jb, "}");
 
-        /* Categories breakdown */
         jb_puts(&jb, ",\"categories\":[");
         if (rfe) {
             int emitted = 0;
@@ -328,7 +322,6 @@ char *dd_web_bridge_get_state_json(DDWebBridge *b) {
         }
         jb_puts(&jb, "]");
 
-        /* Quick wins / Safe Cleanup */
         jb_puts(&jb, ",\"quick_wins\":{\"safe_total\":");
         jb_printf(&jb, "%lld", (long long)st->quick_wins.safe_total);
         jb_puts(&jb, ",\"grand_total\":");
@@ -384,7 +377,6 @@ char *dd_web_bridge_get_state_json(DDWebBridge *b) {
         }
         jb_puts(&jb, "]}");
 
-        /* Current folder + Breadcrumbs + Children */
         int32_t cur = st->current_folder;
         if (cur < 0 || cur >= tree->node_count) cur = 0;
         const DDFileNode *cur_n = &tree->nodes[cur];
@@ -467,12 +459,10 @@ char *dd_web_bridge_get_state_json(DDWebBridge *b) {
         }
         jb_puts(&jb, "]");
 
-        /* Single-level donut ring subtree (matches visible folder list 1-to-1) */
         jb_puts(&jb, ",\"sunburst\":");
         jb_sunburst_node(&jb, tree, cur, 0, 1);
     }
 
-    /* Cleanup queue */
     jb_puts(&jb, ",\"queue\":{\"count\":");
     jb_printf(&jb, "%d", st->cleanup_queue.count);
     jb_puts(&jb, ",\"total_size\":");
@@ -495,7 +485,6 @@ char *dd_web_bridge_get_state_json(DDWebBridge *b) {
     }
     jb_puts(&jb, "]}");
 
-    /* Duplicates */
     jb_puts(&jb, ",\"duplicates\":{\"scanning\":");
     jb_puts(&jb, st->duplicates.scanning ? "true" : "false");
     jb_puts(&jb, ",\"has_run\":");
@@ -537,7 +526,6 @@ char *dd_web_bridge_get_state_json(DDWebBridge *b) {
     }
     jb_puts(&jb, "]}");
 
-    /* Apps */
     jb_puts(&jb, ",\"apps\":{\"loading\":");
     jb_puts(&jb, st->app_store.loading ? "true" : "false");
     jb_puts(&jb, ",\"loaded\":");
@@ -842,7 +830,7 @@ int dd_run_webview_window(const char *url, const char *title, int width, int hei
     g_f_is_maximized = (int (*)(void *))dlsym(gtk, "gtk_window_is_maximized");
     g_f_close = (void (*)(void *))dlsym(gtk, "gtk_window_close");
     g_f_idle_add = (unsigned int (*)(int (*)(void *), void *))dlsym(gtk, "g_idle_add");
-    if (f_set_dec) f_set_dec(win, 0); /* Frameless — reclaim the wasted titlebar height */
+    if (f_set_dec) f_set_dec(win, 0);
     f_set_title(win, title ? title : "DiskSonar");
     f_set_size(win, width > 640 ? width : 1380, height > 480 ? height : 880);
     if (f_set_icon) {
