@@ -1305,6 +1305,31 @@ static void collect_dup_candidates(const DDFileTree *tree, int32_t cur_idx, int6
     c->size = n->logical_size;
 }
 
+#ifndef _WIN32
+typedef struct {
+    const DDFileTree *tree;
+    DupCandidate *cands;
+    const size_t *indices;
+    size_t total;
+    volatile size_t next;
+    DDDuplicateStore *store;
+} Pass3Ctx;
+
+static void *pass3_worker(void *arg) {
+    Pass3Ctx *ctx = (Pass3Ctx *)arg;
+    while (!ctx->store->cancel_requested) {
+        size_t i = __sync_fetch_and_add(&ctx->next, 1);
+        if (i >= ctx->total) break;
+        size_t k = ctx->indices[i];
+        char path[512];
+        dd_node_build_path(ctx->tree, ctx->cands[k].node_idx, path, sizeof(path));
+        ctx->cands[k].ok_full = dd_sha256_file(path, 0, false, ctx->cands[k].hash_full);
+        __sync_fetch_and_add(&ctx->store->progress_done, 1);
+    }
+    return NULL;
+}
+#endif
+
 static void run_duplicates_worker(DDDuplicateStore *store) {
     const DDFileTree *tree = store->active_tree;
     if (!tree || tree->node_count <= 1) {
@@ -1395,31 +1420,64 @@ static void run_duplicates_worker(DDDuplicateStore *store) {
     store->progress_done = 0;
     store->progress_total = total_pass3;
 
-    w = 0;
-    idx = 0;
-    while (idx < count && !store->cancel_requested) {
-        size_t end = idx + 1;
-        while (end < count && cands[end].size == cands[idx].size &&
-               memcmp(cands[end].hash64, cands[idx].hash64, 32) == 0) {
-            end++;
-        }
-        if (end - idx >= 2) {
-            for (size_t k = idx; k < end && !store->cancel_requested; k++) {
-                if (cands[k].size <= 65536) {
-                    memcpy(cands[k].hash_full, cands[k].hash64, 32);
-                    cands[k].ok_full = true;
-                } else {
-                    char path[512];
-                    dd_node_build_path(tree, cands[k].node_idx, path, sizeof(path));
-                    cands[k].ok_full = dd_sha256_file(path, 0, true, cands[k].hash_full);
+    size_t *p3_indices = NULL;
+    size_t p3_count = 0;
+    if (total_pass3 > 0) {
+        p3_indices = (size_t *)malloc((size_t)total_pass3 * sizeof(size_t));
+        if (p3_indices) {
+            idx = 0;
+            while (idx < count) {
+                size_t end = idx + 1;
+                while (end < count && cands[end].size == cands[idx].size &&
+                       memcmp(cands[end].hash64, cands[idx].hash64, 32) == 0) {
+                    end++;
                 }
-                if (cands[k].ok_full) {
-                    cands[w++] = cands[k];
+                if (end - idx >= 2) {
+                    for (size_t k = idx; k < end; k++) {
+                        if (cands[k].size <= 65536) {
+                            memcpy(cands[k].hash_full, cands[k].hash64, 32);
+                            cands[k].ok_full = true;
+                            store->progress_done++;
+                        } else {
+                            p3_indices[p3_count++] = k;
+                        }
+                    }
                 }
-                store->progress_done++;
+                idx = end;
             }
         }
-        idx = end;
+    }
+
+#ifndef _WIN32
+    if (p3_indices && p3_count > 0 && !store->cancel_requested) {
+        Pass3Ctx ctx = { tree, cands, p3_indices, p3_count, 0, store };
+        long cpus = sysconf(_SC_NPROCESSORS_ONLN);
+        int nth = (cpus > 1) ? (int)(cpus > 6 ? 6 : cpus) : 1;
+        if ((size_t)nth > p3_count) nth = (int)p3_count;
+        if (nth <= 1) {
+            pass3_worker(&ctx);
+        } else {
+            pthread_t tids[6];
+            for (int t = 0; t < nth; t++) pthread_create(&tids[t], NULL, pass3_worker, &ctx);
+            for (int t = 0; t < nth; t++) pthread_join(tids[t], NULL);
+        }
+    }
+#else
+    if (p3_indices && p3_count > 0) {
+        for (size_t i = 0; i < p3_count && !store->cancel_requested; i++) {
+            size_t k = p3_indices[i];
+            char path[512];
+            dd_node_build_path(tree, cands[k].node_idx, path, sizeof(path));
+            cands[k].ok_full = dd_sha256_file(path, 0, false, cands[k].hash_full);
+            store->progress_done++;
+        }
+    }
+#endif
+    free(p3_indices);
+
+    w = 0;
+    for (size_t k = 0; k < count; k++) {
+        if (cands[k].ok_full) cands[w++] = cands[k];
     }
 
     if (store->cancel_requested) {

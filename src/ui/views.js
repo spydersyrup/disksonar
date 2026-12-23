@@ -61,6 +61,11 @@ function renderOverview() {
   const qw = state.quick_wins || { safe_total: 0, groups: [] };
   const topChildren = (state.children || []).slice(0, 6);
   const topMax = topChildren[0] ? Math.max(1, topChildren[0].size) : 1;
+  const RING_PALETTE = ['#3B82F6','#10B981','#F59E0B','#8B5CF6','#EC4899','#0EA5E9','#64748B'];
+  const ovColorMap = {};
+  (state.sunburst && state.sunburst.children ? state.sunburst.children : []).filter(c => c.size > 0).forEach((c, i) => {
+    if (i < 7 && (c.size / rootSz) >= 0.015) ovColorMap[c.id] = RING_PALETTE[i % RING_PALETTE.length];
+  });
 
   return `
     <div class="scroll-view ${shouldAnimate()?'view-enter':''}">
@@ -126,7 +131,7 @@ function renderOverview() {
                 <button class="link-btn" onclick="switchTab('browse')">View all</button>
               </div>
               ${topChildren.map(ch => {
-                const col = CAT_COLORS[ch.cat] || CAT_COLORS[8];
+                const col = ovColorMap[ch.id] || 'var(--text-3)';
                 const pct = (ch.size / rootSz) * 100;
                 return `
                   <div class="file-row ${hoveredId===ch.id?'linked':''}" data-id="${ch.id}"
@@ -476,7 +481,8 @@ function renderDuplicates() {
           <div class="panel center-state" id="dup-progress-box" style="margin-top:28px;max-width:520px">
             <div class="spinner"></div>
             <div id="dup-pass" style="font-size:16px;font-weight:650">Verifying duplicates (Pass ${d.pass} of 3)</div>
-            <div id="dup-progress" class="num" style="color:var(--text-2);margin-top:6px">${d.done} / ${d.total} candidates</div>
+            <div id="dup-progress" class="num" style="color:var(--text-2);margin-top:6px">${d.done.toLocaleString()} / ${d.total.toLocaleString()} candidates</div>
+            <div id="dup-time" class="num" style="font-size:12px;color:var(--text-3);margin-top:4px">${fmtDupTiming(d)}</div>
             <div class="scan-progress-track"><div id="dup-bar-fill" class="scan-progress-fill" style="width:${pct}%"></div></div>
             <div class="scan-steps">
               <span id="step-1" class="scan-step ${d.pass===1?'active':(d.pass>1?'done':'')}">1. Size</span>
@@ -618,6 +624,8 @@ function updateScanningInPlace() {
   if (!state) return false;
   if (state.scanning && document.getElementById('scan-items')) {
     document.getElementById('scan-items').textContent = `${state.scan_files.toLocaleString()} items · ${fmtBytes(state.scan_bytes)}`;
+    const stEl = document.getElementById('scan-time');
+    if (stEl) stEl.textContent = `${fmtElapsed(scanStartMs ? Date.now() - scanStartMs : 0)} elapsed`;
     const sp = document.getElementById('scan-path');
     if (sp) sp.textContent = state.scan_path || '';
     return true;
@@ -626,7 +634,9 @@ function updateScanningInPlace() {
     const d = state.duplicates;
     const pct = d.total > 0 ? Math.min(100, Math.round((d.done / d.total) * 100)) : 8;
     document.getElementById('dup-pass').textContent = `Verifying duplicates (Pass ${d.pass} of 3)`;
-    document.getElementById('dup-progress').textContent = `${d.done} / ${d.total} candidates`;
+    document.getElementById('dup-progress').textContent = `${d.done.toLocaleString()} / ${d.total.toLocaleString()} candidates`;
+    const dtEl = document.getElementById('dup-time');
+    if (dtEl) dtEl.textContent = fmtDupTiming(d);
     document.getElementById('dup-bar-fill').style.width = `${pct}%`;
     for (let i = 1; i <= 3; i++) {
       const el = document.getElementById('step-' + i);
@@ -648,6 +658,7 @@ function renderMain() {
         <div class="spinner"></div>
         <div style="font-size:19px;font-weight:700;letter-spacing:-0.02em">Scanning storage...</div>
         <div id="scan-items" class="num" style="font-size:14px;font-weight:600;color:var(--accent-text);margin-top:8px">${state.scan_files.toLocaleString()} items · ${fmtBytes(state.scan_bytes)}</div>
+        <div id="scan-time" class="num" style="font-size:12px;color:var(--text-3);margin-top:4px">${fmtElapsed(scanStartMs ? Date.now() - scanStartMs : 0)} elapsed</div>
         <div id="scan-path" style="font-size:11.5px;color:var(--text-3);margin:8px 0 22px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(state.scan_path)}</div>
         <button class="btn" onclick="doAction('cancel_scan')">Cancel</button>
       </div>

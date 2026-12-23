@@ -13,6 +13,8 @@ let fileSortAsc = localStorage.getItem('disksonar_file_sort_asc') === '1';
 let showHidden = localStorage.getItem('disksonar_show_hidden') !== '0';
 let filterCat = -1;
 let hoveredId = -1;
+let scanStartMs = 0;
+let dupScanStartMs = 0;
 let toastTimer = null;
 
 const savedTheme = localStorage.getItem('disksonar_theme') || 'dark';
@@ -42,6 +44,10 @@ async function fetchState() {
     const r = await fetch('/api/state', { headers: { 'X-DiskSonar-Token': TOKEN } });
     if (!r.ok) return;
     state = await r.json();
+    if (state.scanning && !scanStartMs) scanStartMs = Date.now();
+    else if (!state.scanning) scanStartMs = 0;
+    if (state.duplicates && state.duplicates.scanning && !dupScanStartMs) dupScanStartMs = Date.now();
+    else if (!state.duplicates || !state.duplicates.scanning) dupScanStartMs = 0;
     renderAll();
   } catch (_) {
   } finally {
@@ -161,6 +167,24 @@ function closeModals() {
   document.getElementById('review-backdrop').classList.remove('open');
   const sb = document.getElementById('shortcuts-backdrop');
   if (sb) sb.classList.remove('open');
+}
+function fmtElapsed(ms) {
+  const sec = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  if (h > 0) return `${h}h ${String(m).padStart(2, '0')}m`;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+function fmtDupTiming(d) {
+  const elapsedMs = dupScanStartMs ? (Date.now() - dupScanStartMs) : 0;
+  const elapsed = fmtElapsed(elapsedMs);
+  if (d.done >= 5 && d.total > d.done && elapsedMs >= 2000) {
+    const rate = d.done / (elapsedMs / 1000);
+    const remSec = Math.round((d.total - d.done) / rate);
+    return `${elapsed} elapsed · ~${fmtElapsed(remSec * 1000)} left`;
+  }
+  return `${elapsed} elapsed`;
 }
 function copyPath(path) {
   if (!path) return;
