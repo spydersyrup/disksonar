@@ -158,8 +158,8 @@ function renderOverview() {
 function toggleFileSort(col) {
   if (fileSort === col) fileSortAsc = !fileSortAsc;
   else { fileSort = col; fileSortAsc = (col === 'name'); }
-  localStorage.setItem('disksonar_file_sort', fileSort);
-  localStorage.setItem('disksonar_file_sort_asc', fileSortAsc ? '1' : '0');
+  localStorage.setItem('diskdive_file_sort', fileSort);
+  localStorage.setItem('diskdive_file_sort_asc', fileSortAsc ? '1' : '0');
   renderMain();
 }
 
@@ -566,7 +566,7 @@ function renderApps() {
             <div class="page-sub">${a.loaded ? `${a.count} installed applications · ${fmtBytes(a.grand_total)} total footprint` : 'Cataloging installed applications...'}</div>
           </div>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-            <button class="toolbar-toggle active" title="Sort order" onclick="appSort=appSort==='size'?'name':'size';localStorage.setItem('disksonar_app_sort',appSort);renderMain()">${appSort === 'size' ? 'Size ↓' : 'Name ↑'}</button>
+            <button class="toolbar-toggle active" title="Sort order" onclick="appSort=appSort==='size'?'name':'size';localStorage.setItem('diskdive_app_sort',appSort);renderMain()">${appSort === 'size' ? 'Size ↓' : 'Name ↑'}</button>
             <div class="seg-switch">
               <button class="seg-opt ${appFilter==='all'?'active':''}" onclick="appFilter='all';renderMain()">All</button>
               <button class="seg-opt ${appFilter==='leftovers'?'active':''}" onclick="appFilter='leftovers';renderMain()">Leftovers (${leftoverCount})</button>

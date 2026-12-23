@@ -47,15 +47,15 @@ jobs:
 
       - name: Report binary size
         run: |
-          SIZE=$(du -h dist/disksonar | cut -f1)
+          SIZE=$(du -h dist/diskdive | cut -f1)
           echo "Linux binary size: **${SIZE}**" >> "$GITHUB_STEP_SUMMARY"
-          ls -lh dist/disksonar
+          ls -lh dist/diskdive
 
       - name: Upload Linux binary artifact
         uses: actions/upload-artifact@v4
         with:
-          name: disksonar-linux-x86_64
-          path: dist/disksonar
+          name: diskdive-linux-x86_64
+          path: dist/diskdive
           if-no-files-found: error
 
   windows-cross-compile:
@@ -95,8 +95,8 @@ jobs:
       - name: Upload Windows binary artifact
         uses: actions/upload-artifact@v4
         with:
-          name: DiskSonar-windows-x86_64
-          path: dist/DiskSonar.exe
+          name: DiskDive-windows-x86_64
+          path: dist/DiskDive.exe
           if-no-files-found: error
 
   hygiene:

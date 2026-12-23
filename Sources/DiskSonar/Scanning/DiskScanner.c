@@ -216,7 +216,7 @@ static bool dd_scanner_is_name_excluded(DDDiskScanner *s, const DDRuleList *loca
 static void load_ignore_file(const char *dir_path, DDRuleList *out_rules) {
     if (!dir_path || !out_rules) return;
     static const char * const ignore_filenames[] = {
-        ".disksonarignore",
+        ".diskdiveignore",
         NULL
     };
     char file_path[4120];

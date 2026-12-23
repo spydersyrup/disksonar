@@ -268,7 +268,7 @@ static void tui_render(TuiState *ts) {
     dd_format_bytes(ts->queue.total_size, q_sz, sizeof(q_sz));
     double vratio = ts->vol.total_bytes > 0 ? ((double)ts->vol.used_bytes / (double)ts->vol.total_bytes) : 0.0;
 
-    printf(C_BOLD C_SAPPH " DiskSonar TUI" C_RESET C_MUTED "  |  " C_WHITE "%s " C_RESET, ts->vol.name[0] ? ts->vol.name : "Volume");
+    printf(C_BOLD C_SAPPH " DiskDive TUI" C_RESET C_MUTED "  |  " C_WHITE "%s " C_RESET, ts->vol.name[0] ? ts->vol.name : "Volume");
     draw_bar(vratio, 16, vratio > 0.88 ? C_ROSE : C_SAPPH);
     printf(C_MUTED " %s / %s (%.0f%%)  |  Trash: " C_RESET, v_used, v_tot, vratio * 100.0);
     if (ts->queue.count > 0) {
@@ -471,11 +471,11 @@ int dd_run_tui(const char *target_dir, const char *cli_exclude) {
     }
 
     if (!tui_enable_raw()) {
-        fprintf(stderr, "DiskSonar TUI requires an interactive terminal (TTY).\n");
+        fprintf(stderr, "DiskDive TUI requires an interactive terminal (TTY).\n");
         return 1;
     }
 
-    printf("\x1b[H\x1b[2J\n  " C_BOLD C_SAPPH "DiskSonar TUI" C_RESET "  Scanning %s ...\n", ts.root_dir);
+    printf("\x1b[H\x1b[2J\n  " C_BOLD C_SAPPH "DiskDive TUI" C_RESET "  Scanning %s ...\n", ts.root_dir);
     fflush(stdout);
 
     if (!tui_scan(&ts)) {

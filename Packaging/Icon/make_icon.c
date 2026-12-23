@@ -5,8 +5,8 @@
 #include <math.h>
 #include <string.h>
 
-// Generates a 512x512 RGBA icon for DiskSonar: a warm charcoal squircle with a precision
-// ivory storage platter ring, a vermilion 90-degree active wedge, and a solid center spindle.
+// Generates a 512x512 RGBA icon for DiskDive: a monochrome treemap grid
+// glyph in white/silver on a deep graphite squircle.
 
 static uint32_t crc_table[256];
 static int crc_init = 0;
@@ -120,64 +120,52 @@ static void blend_rgb(uint8_t *r, uint8_t *g, uint8_t *b, uint8_t sr, uint8_t sg
     *b = (uint8_t)(sb * alpha + (*b) * (1.0 - alpha));
 }
 
+static double rrect_sdf(double px, double py, double x, double y, double w, double h, double rad) {
+    double cx = x + w * 0.5, cy = y + h * 0.5;
+    double dx = fabs(px - cx) - (w * 0.5 - rad);
+    double dy = fabs(py - cy) - (h * 0.5 - rad);
+    return hypot(fmax(dx, 0.0), fmax(dy, 0.0)) + fmin(fmax(dx, dy), 0.0) - rad;
+}
+
 static void render_icon(uint8_t *rgba, int size) {
     double s = (double)size / 512.0;
+    const double cx = 256.0, cy = 256.0;
+
     for (int y = 0; y < size; y++) {
         for (int x = 0; x < size; x++) {
             double px = (x + 0.5) / s;
             double py = (y + 0.5) / s;
             uint8_t r = 0, g = 0, b = 0, a = 0;
 
-            // Smooth rounded squircle [24..488] with corner radius 108
-            double cx = 256.0, cy = 256.0;
-            double dx = fabs(px - cx) - (232.0 - 108.0);
-            double dy = fabs(py - cy) - (232.0 - 108.0);
-            double dist = sqrt(fmax(dx, 0.0) * fmax(dx, 0.0) + fmax(dy, 0.0) * fmax(dy, 0.0)) - 108.0;
+            double dx = fabs(px - cx) - (232.0 - 110.0);
+            double dy = fabs(py - cy) - (232.0 - 110.0);
+            double dist = sqrt(fmax(dx, 0.0) * fmax(dx, 0.0) + fmax(dy, 0.0) * fmax(dy, 0.0)) - 110.0;
             if (dist <= 1.0) {
                 double cov = dist < -1.0 ? 1.0 : (0.5 - dist * 0.5);
-                // Warm industrial charcoal tile (#1C1B1A to #141413)
-                double t = py / 512.0;
-                r = (uint8_t)(28 - t * 8);
-                g = (uint8_t)(27 - t * 7);
-                b = (uint8_t)(26 - t * 7);
+                r = 0x18;
+                g = 0x18;
+                b = 0x1B;
                 a = (uint8_t)(cov * 255.0);
 
-                // Subtle recessed inner rim
-                if (dist > -10.0 && dist < -4.0) {
-                    blend_rgb(&r, &g, &b, 255, 255, 255, 0.06);
+                if (dist > -3.5 && dist < -1.0) {
+                    blend_rgb(&r, &g, &b, 0xFF, 0xFF, 0xFF, 0.08);
                 }
 
-                // Precision platter geometry centered at (256, 256)
-                double sdx = px - 256.0;
-                double sdy = py - 256.0;
-                double sr = sqrt(sdx * sdx + sdy * sdy);
-                double ang = atan2(sdy, sdx); // -PI..PI; top-right is -PI/2..0
-
-                // Outer platter ring: R 94..152
-                double ring_out = 152.0 - sr;
-                double ring_in  = sr - 94.0;
-                double ring_cov = fmin(fmin(fmax(ring_out, 0.0), 1.5) / 1.5,
-                                       fmin(fmax(ring_in, 0.0), 1.5) / 1.5);
-                if (ring_cov > 0.0) {
-                    // Clean 90-degree vermilion wedge in top-right (-PI/2 .. 0) with 0.08 rad crisp gap
-                    bool is_wedge = (ang >= -1.5707963 + 0.06 && ang <= -0.06);
-                    bool is_gap   = (fabs(ang + 1.5707963) < 0.06 || fabs(ang) < 0.06);
-                    if (is_wedge) {
-                        blend_rgb(&r, &g, &b, 0xEA, 0x58, 0x0C, ring_cov); // Vermilion #EA580C
-                    } else if (!is_gap) {
-                        blend_rgb(&r, &g, &b, 0xF5, 0xF4, 0xF0, ring_cov); // Warm Ivory #F5F4F0
-                    }
+                // Treemap Grid (Concept B) scaled from 220x220 artboard to 512x512
+                double d1 = rrect_sdf(px, py, 107.0, 107.0, 177.0, 298.0, 23.0);
+                if (d1 < 1.5) {
+                    double c1 = d1 < -1.0 ? 1.0 : (0.5 - d1 * 0.5);
+                    blend_rgb(&r, &g, &b, 0xF4, 0xF4, 0xF6, c1);
                 }
-
-                // Inner precision track groove: R 66..70
-                if (sr >= 65.5 && sr <= 70.5) {
-                    blend_rgb(&r, &g, &b, 0xF5, 0xF4, 0xF0, 0.22);
+                double d2 = rrect_sdf(px, py, 307.0, 107.0, 98.0, 168.0, 21.0);
+                if (d2 < 1.5) {
+                    double c2 = d2 < -1.0 ? 1.0 : (0.5 - d2 * 0.5);
+                    blend_rgb(&r, &g, &b, 0x9A, 0x9A, 0xA3, c2);
                 }
-
-                // Center solid spindle dot: R 34
-                double sp_cov = fmin(fmax(34.0 - sr, 0.0), 1.5) / 1.5;
-                if (sp_cov > 0.0) {
-                    blend_rgb(&r, &g, &b, 0xF5, 0xF4, 0xF0, sp_cov);
+                double d3 = rrect_sdf(px, py, 307.0, 298.0, 98.0, 107.0, 21.0);
+                if (d3 < 1.5) {
+                    double c3 = d3 < -1.0 ? 1.0 : (0.5 - d3 * 0.5);
+                    blend_rgb(&r, &g, &b, 0x5C, 0x5C, 0x66, c3);
                 }
             }
             size_t idx = ((size_t)y * (size_t)size + (size_t)x) * 4;
@@ -190,7 +178,7 @@ static void render_icon(uint8_t *rgba, int size) {
 }
 
 int main(int argc, char **argv) {
-    const char *png_out = (argc > 1) ? argv[1] : "Packaging/Icon/disksonar.png";
+    const char *png_out = (argc > 1) ? argv[1] : "Packaging/Icon/diskdive.png";
     uint8_t *rgba = (uint8_t *)calloc(512 * 512 * 4, 1);
     if (!rgba) return 1;
     render_icon(rgba, 512);

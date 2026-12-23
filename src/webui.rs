@@ -211,7 +211,7 @@ fn read_http_request(stream: &mut TcpStream) -> Option<(String, String, String, 
     let mut content_len: usize = 0;
     for line in lines {
         if let Some((k, v)) = line.split_once(':') {
-            if k.eq_ignore_ascii_case("X-DiskSonar-Token") {
+            if k.eq_ignore_ascii_case("X-DiskDive-Token") {
                 hdr_token = v.trim().to_string();
             } else if k.eq_ignore_ascii_case("Content-Length") {
                 content_len = v.trim().parse::<usize>().unwrap_or(0).min(1024 * 1024);
@@ -443,7 +443,7 @@ pub fn run_webview_gui(initial_scan: Option<&str>) -> Result<i32, ()> {
 
     let url = format!("http://127.0.0.1:{}/?token={}", port, token);
     let c_url = CString::new(url).map_err(|_| ())?;
-    let c_title = CString::new("DiskSonar").map_err(|_| ())?;
+    let c_title = CString::new("DiskDive").map_err(|_| ())?;
     let rc = unsafe { dd_run_webview_window(c_url.as_ptr(), c_title.as_ptr(), 1340, 860) };
     if rc == 0 {
         Ok(0)

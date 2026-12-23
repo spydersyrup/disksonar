@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="Packaging/Icon/disksonar.png" width="112" height="112" alt="DiskSonar icon" />
+  <img src="Packaging/Icon/diskdive.png" width="112" height="112" alt="DiskDive icon" />
 </p>
 
-<h1 align="center">DiskSonar</h1>
+<h1 align="center">DiskDive</h1>
 
 <p align="center">
   <strong>A fast, native disk storage analyzer for your computer: map every byte, find duplicates, and clean up drive space.</strong>
@@ -30,8 +30,8 @@ Download packages from the [latest release](https://github.com/spydersyrup/disks
 
 | System | Download | Notes |
 | :--- | :--- | :--- |
-| Windows | `setup.exe` | Inno Setup installer, with Explorer "Scan with DiskSonar" context menu |
-| Windows | `.tar.gz` | Portable archive. Run `dist/DiskSonar.exe` |
+| Windows | `setup.exe` | Inno Setup installer, with Explorer "Scan with DiskDive" context menu |
+| Windows | `.tar.gz` | Portable archive. Run `dist/DiskDive.exe` |
 | Linux | `.deb` | Debian, Ubuntu, Linux Mint, Pop!_OS, Kali (`sudo dpkg -i <file>`) |
 | Linux | `.tar.gz` | Portable archive. Includes `.desktop` entry and `512x512` icon |
 
@@ -46,7 +46,7 @@ Every release includes `SHA256SUMS.txt` for verifying package integrity.
 - **Nine interactive views**: Treemap (squarified), Folders card grid, Sunburst rings, Flame icicle bars, Bubbles circle packing, Mind Map, Top Sizes ranked bars, Age Map, and Details List.
 - **Dynamic grouping modes**: Regroup the visual tree by file category (Video, Audio, Image, Document, Developer, Archive, Apps, System, Other), directory hierarchy, or last-modified age without mutating the underlying filesystem tree.
 - **Search & drill-down**: Filter files and directories in real time with Ctrl+K, adjust depth limits, and navigate into subtrees with instant back-stack navigation.
-- **Exclusion rules**: Honor `.disksonarignore` rules at any directory level or pass `--exclude` glob patterns on the command line.
+- **Exclusion rules**: Honor `.diskdiveignore` rules at any directory level or pass `--exclude` glob patterns on the command line.
 
 ### Cleanup & Duplicates
 
@@ -92,13 +92,13 @@ Every release includes `SHA256SUMS.txt` for verifying package integrity.
 
 ## Building from source
 
-DiskSonar is written in C11 with a Rust bridge. You need a C11 compiler (`gcc` or `clang`), `make`, and a stable Rust toolchain. On Linux, install `libx11-dev`; on Windows, install MinGW-w64.
+DiskDive is written in C11 with a Rust bridge. You need a C11 compiler (`gcc` or `clang`), `make`, and a stable Rust toolchain. On Linux, install `libx11-dev`; on Windows, install MinGW-w64.
 
 ```bash
-# Build native Linux binary (dist/disksonar)
+# Build native Linux binary (dist/diskdive)
 make linux
 
-# Build native Windows executable (dist/DiskSonar.exe)
+# Build native Windows executable (dist/DiskDive.exe)
 make windows
 
 # Run built-in self-test verification suite
@@ -123,4 +123,4 @@ See [Building and testing](docs/dev/building.md) for full system requirements an
 
 ## License
 
-DiskSonar is licensed under the [MIT License](LICENSE).
+DiskDive is licensed under the [MIT License](LICENSE).

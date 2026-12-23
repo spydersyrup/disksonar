@@ -1,6 +1,6 @@
-# DiskSonar Developer Documentation
+# DiskDive Developer Documentation
 
-Welcome to the DiskSonar developer documentation. This directory provides detailed guides covering build configurations, internal architecture, design tokens, and packaging pipelines.
+Welcome to the DiskDive developer documentation. This directory provides detailed guides covering build configurations, internal architecture, design tokens, and packaging pipelines.
 
 ---
 

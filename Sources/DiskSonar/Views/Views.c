@@ -312,7 +312,7 @@ static void render_top_bar(DDAppState *st, DDCanvas *cv, int W) {
     DDRect logo_tile = {x, 13.0, 28.0, 28.0};
     dd_canvas_round_rect(cv, logo_tile, 5.0, dd_color_hex(0x18181B, 1.0), th->border, 1.0);
     dd_canvas_draw_icon(cv, ICON_SONAR, x + 4.0, 17.0, 20.0, dd_color_hex(0xF4F4F5, 1.0));
-    dd_canvas_text(cv, x + 36.0, 32.0, "DiskSonar", 14.5, true, false, th->text);
+    dd_canvas_text(cv, x + 36.0, 32.0, "DiskDive", 14.5, true, false, th->text);
 
     // Native flat underline tabs (no capsule pill track)
     static const char * const main_tabs[3] = {"Overview", "Clean Up", "Browse Files"};
@@ -2083,7 +2083,7 @@ static void render_findings_tab(DDAppState *st, DDCanvas *cv, DDRect area) {
         dd_canvas_draw_icon(cv, ICON_CACHE, card.x + 24.0, card.y + 24.0, 24.0, th->ink);
         dd_canvas_text(cv, card.x + 56.0, card.y + 42.0, "Scan to Discover Safe Space Savings", 16.0, true, false, th->text);
         dd_canvas_text(cv, card.x + 24.0, card.y + 74.0,
-                       "DiskSonar identifies build outputs, package caches, Docker layers, AI models,", 12.0, false, false, th->text_secondary);
+                       "DiskDive identifies build outputs, package caches, Docker layers, AI models,", 12.0, false, false, th->text_secondary);
         dd_canvas_text(cv, card.x + 24.0, card.y + 94.0,
                        "and IDE caches, explaining why each is safe while protecting keys, .env, and .git.", 12.0, false, false, th->text_secondary);
         draw_ink_button(cv, th, (DDRect){card.x + 24.0, card.y + 132.0, 150.0, 34.0}, "Scan Home Folder", ACT_SCAN_HOME, 0, 0, NULL);
@@ -2279,7 +2279,7 @@ static void render_duplicates_tab(DDAppState *st, DDCanvas *cv, DDRect area) {
         dd_canvas_draw_icon(cv, ICON_COPY, hc.x + 24.0, hc.y + 24.0, 24.0, th->ink);
         dd_canvas_text(cv, hc.x + 58.0, hc.y + 42.0, "Find Duplicate Files", 16.5, true, false, th->text);
         dd_canvas_text(cv, hc.x + 24.0, hc.y + 70.0,
-                       "Reclaim wasted storage using DiskSonar's 3-pass verification pipeline:", 12.0, false, false, th->text_secondary);
+                       "Reclaim wasted storage using DiskDive's 3-pass verification pipeline:", 12.0, false, false, th->text_secondary);
 
         dd_canvas_text(cv, hc.x + 32.0, hc.y + 98.0, "1. Exact byte-size clustering across scanned hierarchy", 11.5, false, false, th->text);
         dd_canvas_text(cv, hc.x + 32.0, hc.y + 120.0, "2. Fast 64 KB sparse sample hash for instant non-match rejection", 11.5, false, false, th->text);
@@ -2763,7 +2763,7 @@ static void render_snapshots_tab(DDAppState *st, DDCanvas *cv, DDRect area) {
         dd_canvas_draw_icon(cv, ICON_SONAR, ec.x + 24.0, ec.y + 24.0, 26.0, th->ink);
         dd_canvas_text(cv, ec.x + 60.0, ec.y + 42.0, "No Storage Snapshots Recorded", 16.0, true, false, th->text);
         dd_canvas_text(cv, ec.x + 24.0, ec.y + 74.0,
-                       "DiskSonar snapshots allow you to track disk space growth over time by capturing", 12.0, false, false, th->text_secondary);
+                       "DiskDive snapshots allow you to track disk space growth over time by capturing", 12.0, false, false, th->text_secondary);
         dd_canvas_text(cv, ec.x + 24.0, ec.y + 94.0,
                        "directory sizes >= 1 MB and highlighting net differences between points in time.", 12.0, false, false, th->text_secondary);
         if (can_snap) {
@@ -3129,7 +3129,7 @@ static void render_left_rail(DDAppState *st, DDCanvas *cv, DDRect rail) {
     DDRect logo_tile = {x, y, 28.0, 28.0};
     dd_canvas_round_rect(cv, logo_tile, 8.0, dd_color_hex(0x111827, 1.0), th->is_dark ? th->border : dd_color_hex(0, 0), th->is_dark ? 1.0 : 0.0);
     dd_canvas_draw_icon(cv, ICON_SONAR, x + 4.0, y + 4.0, 20.0, dd_color_hex(0xFFFFFF, 1.0));
-    dd_canvas_text(cv, x + 36.0, y + 19.5, "DiskSonar", 15.0, true, false, th->text);
+    dd_canvas_text(cv, x + 36.0, y + 19.5, "DiskDive", 15.0, true, false, th->text);
     y += 48.0;
 
     // 5 flat navigation items (floating modern selection, zero legacy side stripe)

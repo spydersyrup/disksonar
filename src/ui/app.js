@@ -1,23 +1,23 @@
 let state = null;
 let activeTab = 'overview';
 let lastRenderedKey = '';
-let browseMode = localStorage.getItem('disksonar_browse_mode') || 'ring';
+let browseMode = localStorage.getItem('diskdive_browse_mode') || 'ring';
 let searchQuery = '';
 let appQuery = '';
 let appFilter = 'all';
-let appSort = localStorage.getItem('disksonar_app_sort') || 'size';
+let appSort = localStorage.getItem('diskdive_app_sort') || 'size';
 let cleanupFilter = 'all';
 let cleanupExpanded = new Set([0, 1]);
-let fileSort = localStorage.getItem('disksonar_file_sort') || 'size';
-let fileSortAsc = localStorage.getItem('disksonar_file_sort_asc') === '1';
-let showHidden = localStorage.getItem('disksonar_show_hidden') !== '0';
+let fileSort = localStorage.getItem('diskdive_file_sort') || 'size';
+let fileSortAsc = localStorage.getItem('diskdive_file_sort_asc') === '1';
+let showHidden = localStorage.getItem('diskdive_show_hidden') !== '0';
 let filterCat = -1;
 let hoveredId = -1;
 let scanStartMs = 0;
 let dupScanStartMs = 0;
 let toastTimer = null;
 
-const savedTheme = localStorage.getItem('disksonar_theme') || 'dark';
+const savedTheme = localStorage.getItem('diskdive_theme') || 'dark';
 document.documentElement.setAttribute('data-theme', savedTheme);
 
 function updateThemeIcon() {
@@ -31,7 +31,7 @@ function updateThemeIcon() {
 function toggleTheme() {
   const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
   document.documentElement.setAttribute('data-theme', next);
-  localStorage.setItem('disksonar_theme', next);
+  localStorage.setItem('diskdive_theme', next);
   updateThemeIcon();
 }
 updateThemeIcon();
@@ -41,7 +41,7 @@ async function fetchState() {
   if (fetchInFlight) return;
   fetchInFlight = true;
   try {
-    const r = await fetch('/api/state', { headers: { 'X-DiskSonar-Token': TOKEN } });
+    const r = await fetch('/api/state', { headers: { 'X-DiskDive-Token': TOKEN } });
     if (!r.ok) return;
     state = await r.json();
     if (state.scanning && !scanStartMs) scanStartMs = Date.now();
@@ -58,7 +58,7 @@ async function doAction(action, arg1 = '', arg2 = 0) {
   try {
     const r = await fetch('/api/action', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-DiskSonar-Token': TOKEN },
+      headers: { 'Content-Type': 'application/json', 'X-DiskDive-Token': TOKEN },
       body: JSON.stringify({ action, arg1, arg2 })
     });
     const res = r.ok ? await r.json() : { ok: false, error: 'Request failed' };
@@ -87,12 +87,12 @@ function openConfirmModal() {
 }
 function setBrowseMode(mode) {
   browseMode = mode;
-  localStorage.setItem('disksonar_browse_mode', mode);
+  localStorage.setItem('diskdive_browse_mode', mode);
   renderMain();
 }
 function toggleShowHidden() {
   showHidden = !showHidden;
-  localStorage.setItem('disksonar_show_hidden', showHidden ? '1' : '0');
+  localStorage.setItem('diskdive_show_hidden', showHidden ? '1' : '0');
   renderMain();
 }
 function refocusSearch(id, value, isApp) {

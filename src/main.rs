@@ -146,7 +146,7 @@ mod tests {
 
     #[test]
     fn test_duplicate_hashing_same_size_different_content() {
-        let dir = std::env::temp_dir().join(format!("disksonar_test_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("diskdive_test_{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
 
         let path_a = dir.join("file_a.dat");
@@ -192,8 +192,7 @@ mod tests {
 
     #[test]
     fn test_duplicate_hashing_identical_samples_different_middle() {
-        let dir =
-            std::env::temp_dir().join(format!("disksonar_sample_test_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("diskdive_sample_test_{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
 
         let path_a = dir.join("sample_a.dat");
@@ -234,7 +233,7 @@ mod tests {
 
     #[test]
     fn test_hashing_empty_file() {
-        let dir = std::env::temp_dir().join(format!("disksonar_empty_test_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("diskdive_empty_test_{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let path = dir.join("empty.dat");
         File::create(&path).expect("create empty file");
@@ -251,8 +250,7 @@ mod tests {
     #[test]
     fn test_atomic_file_write_and_overwrite() {
         use crate::utils::write_file_atomic;
-        let dir =
-            std::env::temp_dir().join(format!("disksonar_atomic_test_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("diskdive_atomic_test_{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let target = dir.join("atomic_target.txt");
 

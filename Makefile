@@ -30,10 +30,10 @@ installer: windows
 	./scripts/build_installer.sh
 
 run: linux
-	./dist/disksonar
+	./dist/diskdive
 
 verify: linux
-	./dist/disksonar --verify .
+	./dist/diskdive --verify .
 
 clean:
-	rm -rf dist Packaging/Icon/disksonar.png Packaging/Icon/make_icon_bin
+	rm -rf dist Packaging/Icon/diskdive.png Packaging/Icon/make_icon_bin

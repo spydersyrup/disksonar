@@ -1,13 +1,13 @@
-; Inno Setup script for DiskSonar
+; Inno Setup script for DiskDive
 ; Generates a modern 64-bit Windows setup installer with permissions selection,
 ; Explorer integration, PATH configuration, and detailed setup wizard pages.
 
-#define MyAppName "DiskSonar"
+#define MyAppName "DiskDive"
 #define MyAppVersion "0.1.1"
 #define MyAppPublisher "spydersyrup"
 #define MyAppURL "https://github.com/spydersyrup/disksonar"
-#define MyAppExeName "DiskSonar.exe"
-#define MyAppDescription "DiskSonar Native Disk Storage Analyzer"
+#define MyAppExeName "DiskDive.exe"
+#define MyAppDescription "DiskDive Native Disk Storage Analyzer"
 
 [Setup]
 ; Unique application GUID
@@ -27,8 +27,8 @@ AllowNoIcons=yes
 LicenseFile=..\..\LICENSE
 InfoBeforeFile=preinstall_info.txt
 OutputDir=..\..\dist
-OutputBaseFilename=DiskSonar-{#MyAppVersion}-windows-x86_64-setup
-SetupIconFile=disksonar.ico
+OutputBaseFilename=DiskDive-{#MyAppVersion}-windows-x86_64-setup
+SetupIconFile=diskdive.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 UninstallDisplayName={#MyAppName} {#MyAppVersion}
 Compression=lzma2/max
@@ -57,13 +57,13 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Messages]
 WelcomeLabel1=Welcome to the [name] Setup Wizard
-WelcomeLabel2=This will install [name/ver] on your computer.%n%nDiskSonar is a high-performance, native disk storage space analyzer designed to scan, visualize, and inspect local drives and directories.%n%nIt is recommended that you close all other applications before continuing.
+WelcomeLabel2=This will install [name/ver] on your computer.%n%nDiskDive is a high-performance, native disk storage space analyzer designed to scan, visualize, and inspect local drives and directories.%n%nIt is recommended that you close all other applications before continuing.
 
 [Tasks]
-Name: "adminlaunch"; Description: "Configure DiskSonar to run as Administrator (recommended for full scans of C:\, System Volume Information, and restricted system folders)"; GroupDescription: "Permissions & Elevation:"; Flags: unchecked
-Name: "contextmenu"; Description: "Add 'Scan with DiskSonar' to folder and drive right-click menus"; GroupDescription: "Windows Explorer Integration:"; Flags: checkablealone
-Name: "contextmenubackground"; Description: "Add 'Scan with DiskSonar' to directory background right-click menu"; GroupDescription: "Windows Explorer Integration:"; Flags: unchecked
-Name: "addtopath"; Description: "Add installation directory to PATH environment variable (enables 'disksonar' in CMD and PowerShell)"; GroupDescription: "Command Line Integration:"; Flags: unchecked
+Name: "adminlaunch"; Description: "Configure DiskDive to run as Administrator (recommended for full scans of C:\, System Volume Information, and restricted system folders)"; GroupDescription: "Permissions & Elevation:"; Flags: unchecked
+Name: "contextmenu"; Description: "Add 'Scan with DiskDive' to folder and drive right-click menus"; GroupDescription: "Windows Explorer Integration:"; Flags: checkablealone
+Name: "contextmenubackground"; Description: "Add 'Scan with DiskDive' to directory background right-click menu"; GroupDescription: "Windows Explorer Integration:"; Flags: unchecked
+Name: "addtopath"; Description: "Add installation directory to PATH environment variable (enables 'diskdive' in CMD and PowerShell)"; GroupDescription: "Command Line Integration:"; Flags: unchecked
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
@@ -71,7 +71,7 @@ Source: "..\..\dist\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "preinstall_info.txt"; DestDir: "{app}"; Flags: ignoreversion
-Source: "disksonar.ico"; DestDir: "{app}"; Flags: ignoreversion
+Source: "diskdive.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Comment: "{#MyAppDescription}"
@@ -81,19 +81,19 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 
 [Registry]
 ; Windows Explorer folder context menu
-Root: HKA; Subkey: "Software\Classes\Directory\shell\DiskSonar"; ValueType: string; ValueName: ""; ValueData: "Scan with DiskSonar"; Tasks: contextmenu; Flags: uninsdeletekey
-Root: HKA; Subkey: "Software\Classes\Directory\shell\DiskSonar"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#MyAppExeName}"",0"; Tasks: contextmenu
-Root: HKA; Subkey: "Software\Classes\Directory\shell\DiskSonar\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""; Tasks: contextmenu
+Root: HKA; Subkey: "Software\Classes\Directory\shell\DiskDive"; ValueType: string; ValueName: ""; ValueData: "Scan with DiskDive"; Tasks: contextmenu; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\Directory\shell\DiskDive"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#MyAppExeName}"",0"; Tasks: contextmenu
+Root: HKA; Subkey: "Software\Classes\Directory\shell\DiskDive\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""; Tasks: contextmenu
 
 ; Windows Explorer drive context menu
-Root: HKA; Subkey: "Software\Classes\Drive\shell\DiskSonar"; ValueType: string; ValueName: ""; ValueData: "Scan with DiskSonar"; Tasks: contextmenu; Flags: uninsdeletekey
-Root: HKA; Subkey: "Software\Classes\Drive\shell\DiskSonar"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#MyAppExeName}"",0"; Tasks: contextmenu
-Root: HKA; Subkey: "Software\Classes\Drive\shell\DiskSonar\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""; Tasks: contextmenu
+Root: HKA; Subkey: "Software\Classes\Drive\shell\DiskDive"; ValueType: string; ValueName: ""; ValueData: "Scan with DiskDive"; Tasks: contextmenu; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\Drive\shell\DiskDive"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#MyAppExeName}"",0"; Tasks: contextmenu
+Root: HKA; Subkey: "Software\Classes\Drive\shell\DiskDive\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""; Tasks: contextmenu
 
 ; Windows Explorer directory background context menu
-Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\DiskSonar"; ValueType: string; ValueName: ""; ValueData: "Scan with DiskSonar"; Tasks: contextmenubackground; Flags: uninsdeletekey
-Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\DiskSonar"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#MyAppExeName}"",0"; Tasks: contextmenubackground
-Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\DiskSonar\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%V"""; Tasks: contextmenubackground
+Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\DiskDive"; ValueType: string; ValueName: ""; ValueData: "Scan with DiskDive"; Tasks: contextmenubackground; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\DiskDive"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#MyAppExeName}"",0"; Tasks: contextmenubackground
+Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\DiskDive\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%V"""; Tasks: contextmenubackground
 
 ; Administrator privileges layer flag
 Root: HKA; Subkey: "Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers"; ValueType: string; ValueName: "{app}\{#MyAppExeName}"; ValueData: "~ RUNASADMIN"; Tasks: adminlaunch; Flags: uninsdeletevalue
@@ -104,7 +104,7 @@ Root: HKCU; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; Value
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
-Filename: "{app}\README.md"; Description: "View DiskSonar Documentation"; Flags: shellexec nowait postinstall skipifsilent unchecked
+Filename: "{app}\README.md"; Description: "View DiskDive Documentation"; Flags: shellexec nowait postinstall skipifsilent unchecked
 
 [Code]
 function NeedsAddPath(Param: string): boolean;

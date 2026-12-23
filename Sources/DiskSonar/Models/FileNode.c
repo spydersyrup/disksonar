@@ -1738,7 +1738,7 @@ bool dd_resolve_app_icon(const char *icon_name, const char *bundle_id, const cha
     if (strip_d[0]) cands[n_cands++] = strip_d;
     if (prefix_name[0]) cands[n_cands++] = prefix_name;
     if (low_name[0]) {
-        if (strcmp(low_name, "disksonar") == 0) cands[n_cands++] = "/home/spydersyrup/DiskSonar/Packaging/Icon/disksonar.png";
+        if (strcmp(low_name, "diskdive") == 0) cands[n_cands++] = "/home/spydersyrup/DiskDive/Packaging/Icon/diskdive.png";
         else if (strcmp(low_name, "xwayland") == 0 || strcmp(low_name, "xorg") == 0) cands[n_cands++] = "xorg";
         else if (strncmp(low_name, "gnome-", 6) == 0 || strcmp(low_name, "mutter-x11-fram") == 0 || strcmp(low_name, "gjs") == 0) cands[n_cands++] = "gnome";
         else if (strstr(low_name, "language_server") != NULL) cands[n_cands++] = "text-x-script";

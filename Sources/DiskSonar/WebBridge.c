@@ -830,10 +830,10 @@ int dd_run_webview_window(const char *url, const char *title, int width, int hei
     g_f_close = (void (*)(void *))dlsym(gtk, "gtk_window_close");
     g_f_idle_add = (unsigned int (*)(int (*)(void *), void *))dlsym(gtk, "g_idle_add");
     if (f_set_dec) f_set_dec(win, 0);
-    f_set_title(win, title ? title : "DiskSonar");
+    f_set_title(win, title ? title : "DiskDive");
     f_set_size(win, width > 640 ? width : 1380, height > 480 ? height : 880);
     if (f_set_icon) {
-        f_set_icon(win, "Packaging/Icon/disksonar.png", NULL);
+        f_set_icon(win, "Packaging/Icon/diskdive.png", NULL);
     }
 
     void *wv = f_wv_new();

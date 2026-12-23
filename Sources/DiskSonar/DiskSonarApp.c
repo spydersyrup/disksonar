@@ -40,7 +40,7 @@ static void attach_parent_console(void) {
 #endif
 
 static void apply_env_hooks(DDAppState *st) {
-    const char *mode_env = getenv("DISKSONAR_MODE");
+    const char *mode_env = getenv("DISKDIVE_MODE");
     if (mode_env && *mode_env) {
         static const char * const names[9] = {
             "Treemap", "Folders", "Sunburst", "Flame", "Bubbles", "Mind Map", "Top Sizes", "Age Map", "List"
@@ -52,7 +52,7 @@ static void apply_env_hooks(DDAppState *st) {
             }
         }
     }
-    const char *tab_env = getenv("DISKSONAR_TAB");
+    const char *tab_env = getenv("DISKDIVE_TAB");
     if (tab_env && *tab_env) {
         if (strcasecmp(tab_env, "Overview") == 0) st->active_tab = TAB_OVERVIEW;
         else if (strcasecmp(tab_env, "Clean") == 0 || strcasecmp(tab_env, "CleanUp") == 0 || strcasecmp(tab_env, "Findings") == 0) {
@@ -65,16 +65,16 @@ static void apply_env_hooks(DDAppState *st) {
             st->active_tab = TAB_APPS;
         }
     }
-    const char *theme_env = getenv("DISKSONAR_THEME");
+    const char *theme_env = getenv("DISKDIVE_THEME");
     if (theme_env && *theme_env) {
         if (strcasecmp(theme_env, "dark") == 0) dd_theme_init(&st->theme, true);
         else if (strcasecmp(theme_env, "light") == 0) dd_theme_init(&st->theme, false);
     }
-    const char *scan_env = getenv("DISKSONAR_SCAN");
+    const char *scan_env = getenv("DISKDIVE_SCAN");
     if (scan_env && *scan_env) {
         dd_app_start_scan(st, scan_env);
     }
-    const char *ex_env = getenv("DISKSONAR_EXCLUDE");
+    const char *ex_env = getenv("DISKDIVE_EXCLUDE");
     if (ex_env && *ex_env) {
         dd_scanner_add_exclude(st->scanner, ex_env);
     }
@@ -92,7 +92,7 @@ static const DDHitRegion *find_hit_by_action(const DDCanvas *cv, int action, int
 }
 
 static int run_verification_suite(DDAppState *st, DDCanvas *cv, const char *scan_dir) {
-    printf("DiskSonar verification suite starting on %s\n", scan_dir);
+    printf("DiskDive verification suite starting on %s\n", scan_dir);
 
     dd_views_render(st, cv);
     printf("[PASS] Idle state -> rendered 'See what is taking up space' with Scan Home and Choose Folder buttons (%d interactive controls)\n",
@@ -348,21 +348,21 @@ static int run_verification_suite(DDAppState *st, DDCanvas *cv, const char *scan
         }
 
 #ifdef _WIN32
-        const char *tdir = "C:\\Temp\\disksonar_ignore_test";
+        const char *tdir = "C:\\Temp\\diskdive_ignore_test";
         CreateDirectoryA("C:\\Temp", NULL);
         CreateDirectoryA(tdir, NULL);
         char ifile[512], kfile[512], sfile[512], ifolder[512], isubfile[512];
-        snprintf(ifile, sizeof(ifile), "%s\\.disksonarignore", tdir);
+        snprintf(ifile, sizeof(ifile), "%s\\.diskdiveignore", tdir);
         snprintf(kfile, sizeof(kfile), "%s\\keep.txt", tdir);
         snprintf(sfile, sizeof(sfile), "%s\\omit.skip", tdir);
         snprintf(ifolder, sizeof(ifolder), "%s\\ignored_dir", tdir);
         snprintf(isubfile, sizeof(isubfile), "%s\\ignored_dir\\hidden.txt", tdir);
         CreateDirectoryA(ifolder, NULL);
 #else
-        const char *tdir = "/tmp/disksonar_ignore_test";
-        system("rm -rf /tmp/disksonar_ignore_test && mkdir -p /tmp/disksonar_ignore_test/ignored_dir");
+        const char *tdir = "/tmp/diskdive_ignore_test";
+        system("rm -rf /tmp/diskdive_ignore_test && mkdir -p /tmp/diskdive_ignore_test/ignored_dir");
         char ifile[512], kfile[512], sfile[512], isubfile[512];
-        snprintf(ifile, sizeof(ifile), "%s/.disksonarignore", tdir);
+        snprintf(ifile, sizeof(ifile), "%s/.diskdiveignore", tdir);
         snprintf(kfile, sizeof(kfile), "%s/keep.txt", tdir);
         snprintf(sfile, sizeof(sfile), "%s/omit.skip", tdir);
         snprintf(isubfile, sizeof(isubfile), "%s/ignored_dir/hidden.txt", tdir);
@@ -404,14 +404,14 @@ static int run_verification_suite(DDAppState *st, DDCanvas *cv, const char *scan
         dd_tree_free(tt);
         dd_scanner_destroy(sc);
 #ifndef _WIN32
-        system("rm -rf /tmp/disksonar_ignore_test");
+        system("rm -rf /tmp/diskdive_ignore_test");
 #endif
 
         if (!found_keep || found_skip || found_dir) {
             fprintf(stderr, "[FAIL] Ignore filter test failed (keep=%d, skip=%d, dir=%d)\n", found_keep, found_skip, found_dir);
             return 1;
         }
-        printf("[PASS] Exclusion rules and .disksonarignore filters -> correctly excluded patterns and ignore files\n");
+        printf("[PASS] Exclusion rules and .diskdiveignore filters -> correctly excluded patterns and ignore files\n");
     }
 
     {
@@ -428,10 +428,10 @@ static int run_verification_suite(DDAppState *st, DDCanvas *cv, const char *scan
         }
 
 #ifndef _WIN32
-        const char *base = "/tmp/disksonar_deep_test";
+        const char *base = "/tmp/diskdive_deep_test";
         char cur_deep[2048];
         snprintf(cur_deep, sizeof(cur_deep), "%s", base);
-        system("rm -rf /tmp/disksonar_deep_test");
+        system("rm -rf /tmp/diskdive_deep_test");
         for (int d = 0; d < 24; d++) {
             char next_deep[2048];
             snprintf(next_deep, sizeof(next_deep), "%s/deep_subfolder_segment_%02d", cur_deep, d);
@@ -464,7 +464,7 @@ static int run_verification_suite(DDAppState *st, DDCanvas *cv, const char *scan
                 }
             }
         }
-        system("rm -rf /tmp/disksonar_deep_test");
+        system("rm -rf /tmp/diskdive_deep_test");
         dd_scanner_destroy(sc);
 
         if (!found_leaf || strlen(resolved_path) < 650 || strcmp(resolved_path, deep_file) != 0) {
@@ -668,10 +668,10 @@ int dd_native_app_main(int argc, char **argv) {
     wc.lpfnWndProc = WndProc;
     wc.hInstance = hInst;
     wc.hCursor = LoadCursor(NULL, IDC_ARROW);
-    wc.lpszClassName = "DiskSonarWindowClass";
+    wc.lpszClassName = "DiskDiveWindowClass";
     RegisterClassExA(&wc);
 
-    HWND hwnd = CreateWindowExA(0, wc.lpszClassName, "DiskSonar",
+    HWND hwnd = CreateWindowExA(0, wc.lpszClassName, "DiskDive",
                                 WS_OVERLAPPEDWINDOW | WS_VISIBLE,
                                 CW_USEDEFAULT, CW_USEDEFAULT, 1680, 1050,
                                 NULL, NULL, hInst, NULL);
@@ -689,7 +689,7 @@ int dd_native_app_main(int argc, char **argv) {
     return 0;
 }
 
-#ifndef DISKSONAR_RUST_HOST
+#ifndef DISKDIVE_RUST_HOST
 int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
     (void)hInst; (void)hPrev; (void)lpCmd; (void)nShow;
     int argc = 0;
@@ -753,9 +753,9 @@ static void blit_canvas_x11(Display *dpy, Window win, GC gc, int screen, DDCanva
 }
 
 static void print_cli_usage(const char *prog) {
-    printf("DiskSonar: Native Disk Storage Analyzer\n\n");
+    printf("DiskDive: Native Disk Storage Analyzer\n\n");
     printf("Usage:\n");
-    printf("  %s [path] [options]\n\n", prog ? prog : "disksonar");
+    printf("  %s [path] [options]\n\n", prog ? prog : "diskdive");
     printf("Options:\n");
     printf("  --summary             Print storage summary and category breakdown to terminal\n");
     printf("  --top <N>             Display the top N largest items (default: 15)\n");
@@ -768,10 +768,10 @@ static void print_cli_usage(const char *prog) {
     printf("  -h, --help            Show this help message and exit\n");
     printf("  -v, --version         Show version information and exit\n\n");
     printf("Environment Variables:\n");
-    printf("  DISKSONAR_SCAN=<path> Automatically scan the specified folder on launch\n");
-    printf("  DISKSONAR_MODE=<view> Open directly into a visualization (Treemap, Folders, etc.)\n");
+    printf("  DISKDIVE_SCAN=<path> Automatically scan the specified folder on launch\n");
+    printf("  DISKDIVE_MODE=<view> Open directly into a visualization (Treemap, Folders, etc.)\n");
     printf("  --tui                 Launch interactive terminal UI (Overview, Findings, Browse, Trash)\n");
-    printf("  DISKSONAR_EXCLUDE=<s> Comma-separated exclude patterns\n");
+    printf("  DISKDIVE_EXCLUDE=<s> Comma-separated exclude patterns\n");
 }
 
 static DDFileTree *scan_tree_sync(const char *target_dir, const char *exclude_pattern) {
@@ -781,7 +781,7 @@ static DDFileTree *scan_tree_sync(const char *target_dir, const char *exclude_pa
         return NULL;
     }
     if (exclude_pattern && *exclude_pattern) dd_scanner_add_exclude(scanner, exclude_pattern);
-    const char *ex_env = getenv("DISKSONAR_EXCLUDE");
+    const char *ex_env = getenv("DISKDIVE_EXCLUDE");
     if (ex_env && *ex_env) dd_scanner_add_exclude(scanner, ex_env);
 
     dd_scanner_start(scanner, target_dir);
@@ -803,7 +803,7 @@ static DDFileTree *scan_tree_sync(const char *target_dir, const char *exclude_pa
 
 static int run_cli_report(const char *target_dir, int top_count, const char *exclude_pattern) {
     if (!target_dir || !*target_dir) target_dir = ".";
-    printf("DiskSonar: Scanning '%s'...\n", target_dir);
+    printf("DiskDive: Scanning '%s'...\n", target_dir);
     DDFileTree *tree = scan_tree_sync(target_dir, exclude_pattern);
     if (!tree) return 1;
 
@@ -811,7 +811,7 @@ static int run_cli_report(const char *target_dir, int top_count, const char *exc
     dd_format_bytes(tree->nodes[0].logical_size, total_buf, sizeof(total_buf));
     dd_format_bytes(tree->nodes[0].size_on_disk, disk_buf, sizeof(disk_buf));
 
-    printf("\n=== DiskSonar Storage Report ===\n");
+    printf("\n=== DiskDive Storage Report ===\n");
     printf("Target:     %s\n", tree->root_path);
     printf("Scanned:    %d items (%d folders) in %.3fs\n", tree->node_count, tree->folder_count, tree->scan_duration);
     printf("Total Size: %s (Logical) / %s (On Disk)\n", total_buf, disk_buf);
@@ -882,7 +882,7 @@ static int run_cli_report(const char *target_dir, int top_count, const char *exc
 
 static int run_scan_and_export(const char *target_dir, const char *json_out, const char *csv_out, const char *html_out, const char *exclude_pattern) {
     if (!target_dir || !*target_dir) target_dir = ".";
-    printf("DiskSonar: Scanning '%s' for report export...\n", target_dir);
+    printf("DiskDive: Scanning '%s' for report export...\n", target_dir);
     DDFileTree *tree = scan_tree_sync(target_dir, exclude_pattern);
     if (!tree) return 1;
 
@@ -916,7 +916,7 @@ static int run_scan_and_export(const char *target_dir, const char *json_out, con
     return success ? 0 : 1;
 }
 
-#if defined(DISKSONAR_RUST_HOST)
+#if defined(DISKDIVE_RUST_HOST)
 int dd_native_app_main(int argc, char **argv) {
 #else
 int main(int argc, char **argv) {
@@ -960,7 +960,7 @@ int main(int argc, char **argv) {
             print_cli_usage(argv[0]);
             return 0;
         } else if (strcmp(argv[i], "-v") == 0 || strcmp(argv[i], "--version") == 0) {
-            printf("DiskSonar 0.1.1 (x86_64)\n");
+            printf("DiskDive 0.1.1 (x86_64)\n");
             return 0;
         } else if (argv[i][0] != '-') {
             target_dir = argv[i];
@@ -1038,7 +1038,7 @@ int main(int argc, char **argv) {
     int screen = DefaultScreen(dpy);
     Window win = XCreateSimpleWindow(dpy, RootWindow(dpy, screen), 40, 40, 1680, 1050, 0,
                                      BlackPixel(dpy, screen), WhitePixel(dpy, screen));
-    XStoreName(dpy, win, "DiskSonar");
+    XStoreName(dpy, win, "DiskDive");
 
     XSizeHints *hints = XAllocSizeHints();
     if (hints) {
